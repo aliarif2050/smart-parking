@@ -1,0 +1,60 @@
+@startuml 09-seq-alert
+skinparam dpi 300
+skinparam shadowing false
+autonumber
+
+title F5: Alert Deduplication, Real-Time WebSocket Push & Acknowledgement
+
+participant "Trigger Service\n(Entry / Slot / Scheduler)" as Trigger
+participant AlertService
+participant AlertRepository
+participant "EventPublisher\n(StompEventPublisher)" as Publisher
+participant "STOMP Broker\n(/topic/alerts)" as Broker
+actor "Guard / Admin\nDashboard" as Dashboard
+participant AlertController
+
+== Alert Raising & Deduplication ==
+Trigger -> AlertService : raiseIfAbsent(lotId, type, severity, message, sessionId)
+activate AlertService
+
+AlertService -> AlertRepository : existsUnacknowledged(lotId, type, sessionId)
+activate AlertRepository
+AlertRepository --> AlertService : exists: boolean
+deactivate AlertRepository
+
+alt Unacknowledged identical alert already exists (TC-24)
+  AlertService --> Trigger : return existing Alert (no duplicate created)
+else No open identical alert
+  AlertService -> AlertRepository : save(Alert [unacknowledged])
+  activate AlertRepository
+  AlertRepository --> AlertService : savedAlert
+  deactivate AlertRepository
+
+  AlertService -> Publisher : publish(AlertRaised(savedAlert))
+  note right of Publisher
+    Published AFTER_COMMIT so the dashboard
+    only sees committed alerts (TC-23).
+    Subscription restricted to GUARD & ADMIN.
+  end note
+  Publisher -> Broker : SEND /topic/alerts (AlertPayload JSON)
+  Broker --> Dashboard : MESSAGE /topic/alerts (Render high-severity banner)
+  AlertService --> Trigger : savedAlert
+end
+deactivate AlertService
+
+== Alert Acknowledgement ==
+Dashboard -> AlertController : POST /api/alerts/{id}/ack
+activate AlertController
+AlertController -> AlertService : acknowledge(alertId, userId)
+activate AlertService
+AlertService -> AlertRepository : findById(alertId)
+AlertService -> AlertRepository : save(alert.acknowledge(user, clock.instant()))
+AlertService -> Publisher : publish(AlertAcknowledged(alertId))
+Publisher -> Broker : SEND /topic/alerts (Ack update)
+Broker --> Dashboard : MESSAGE /topic/alerts (Mark alert acknowledged)
+AlertService --> AlertController : AlertDto
+deactivate AlertService
+AlertController --> Dashboard : 200 OK
+deactivate AlertController
+
+@enduml

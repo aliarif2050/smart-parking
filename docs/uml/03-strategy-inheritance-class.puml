@@ -1,0 +1,190 @@
+@startuml 03-strategy-inheritance-class
+!pragma layout smetana
+top to bottom direction
+skinparam dpi 300
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 30
+skinparam ranksep 35
+hide empty members
+
+title Smart City Online Parking — Strategy, Sealed & Exception Inheritance Hierarchies
+
+package "domain.tariff (Sealed Strategy)" {
+  interface TariffPolicy <<sealed>> {
+    + feeFor(entry: Instant, exit: Instant): Money
+    + {static} startedHours(entry: Instant, exit: Instant): int
+    + {static} withinGrace(entry: Instant, exit: Instant, grace: Duration): boolean
+  }
+
+  class HourlyTariff <<record>> {
+    - rate: Money
+    - grace: Duration
+    --
+    + feeFor(entry: Instant, exit: Instant): Money
+  }
+
+  class FlatTariff <<record>> {
+    - price: Money
+    - grace: Duration
+    --
+    + feeFor(entry: Instant, exit: Instant): Money
+  }
+
+  class PeakTariff <<record>> {
+    - offPeak: Money
+    - peak: Money
+    - peakStart: LocalTime
+    - peakEnd: LocalTime
+    - grace: Duration
+    - zone: ZoneId
+    --
+    + feeFor(entry: Instant, exit: Instant): Money
+  }
+
+  TariffPolicy <|.. HourlyTariff
+  TariffPolicy <|.. FlatTariff
+  TariffPolicy <|.. PeakTariff
+}
+
+package "application.port & infrastructure.inference (Strategy + Adapter)" {
+  interface PlateRecognizer <<port>> {
+    + recognize(frame: CapturedFrame): List<PlateVoter.Read>\n  <<throws PlateRecognitionException>>
+  }
+
+  class SimulatedPlateRecognizer {
+    - scenarioReads: Queue<PlateVoter.Read>
+    --
+    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
+  }
+
+  class ReplayPlateRecognizer {
+    - replayReads: Map<String, List<PlateVoter.Read>>
+    --
+    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
+  }
+
+  class HttpPlateRecognizer <<adapter>> {
+    - restClient: RestClient
+    - baseUrl: String
+    --
+    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
+  }
+
+  PlateRecognizer <|.. SimulatedPlateRecognizer
+  PlateRecognizer <|.. ReplayPlateRecognizer
+  PlateRecognizer <|.. HttpPlateRecognizer
+}
+
+package "domain.vision (Strategy + Sealed Decision)" {
+  interface VehicleMatcher {
+    + decide(seen: VehicleFingerprint, waiting: Map<Long, VehicleFingerprint>): Decision
+  }
+
+  class "VehicleMatcher.Cosine" as Cosine <<record>> {
+    - minScore: double
+    - minMargin: double
+    --
+    + decide(seen: VehicleFingerprint, waiting: Map<Long, VehicleFingerprint>): Decision
+  }
+
+  interface "VehicleMatcher.Decision" as Decision <<sealed>>
+  class "VehicleMatcher.Match" as Match <<record>> {
+    - sessionId: long
+    - score: double
+  }
+  class "VehicleMatcher.AskGuard" as AskGuard <<record>> {
+    - reason: String
+  }
+
+  VehicleMatcher <|.. Cosine
+  Decision <|.. Match
+  Decision <|.. AskGuard
+  Cosine ..> Decision : returns
+  Cosine ..> VehicleFingerprint : uses similarity()
+}
+
+package "domain.slot (Strategy)" {
+  interface SlotAllocator {
+    + select(candidates: List<SlotCandidate>): Optional<SlotCandidate>
+  }
+
+  class NearestSlotAllocator {
+    + select(candidates: List<SlotCandidate>): Optional<SlotCandidate>
+  }
+
+  SlotAllocator <|.. NearestSlotAllocator
+}
+
+package "domain.error (Checked vs Unchecked Exceptions)" {
+  abstract class RuntimeException <<JDK>>
+  class Exception <<JDK>>
+
+  abstract class ParkingException {
+    # ParkingException(message: String)
+    # ParkingException(message: String, cause: Throwable)
+  }
+
+  class DuplicateResourceException {
+    + DuplicateResourceException(message: String)
+  }
+
+  class ResourceNotFoundException {
+    + ResourceNotFoundException(message: String)
+  }
+
+  class IllegalTransitionException {
+    + IllegalTransitionException(from: SessionStatus, to: SessionStatus)
+  }
+
+  class LotFullException {
+    + LotFullException(lotId: Long)
+  }
+
+  class SlotConflictException {
+    + SlotConflictException(message: String)
+  }
+
+  class PlateRecognitionException <<checked>> {
+    + PlateRecognitionException(message: String, cause: Throwable)
+  }
+
+  RuntimeException <|-- ParkingException
+  ParkingException <|-- DuplicateResourceException
+  ParkingException <|-- ResourceNotFoundException
+  ParkingException <|-- IllegalTransitionException
+  ParkingException <|-- LotFullException
+  ParkingException <|-- SlotConflictException
+
+  Exception <|-- PlateRecognitionException
+}
+
+package "application.replay (JDK Clock Inheritance)" {
+  abstract class "java.time.Clock" as Clock <<JDK>> {
+    + {abstract} instant(): Instant
+    + {abstract} getZone(): ZoneId
+    + {abstract} withZone(zone: ZoneId): Clock
+  }
+
+  class ScenarioClock {
+    - now: AtomicReference<Instant>
+    - zone: ZoneId
+    --
+    + advanceTo(t: Instant): void
+    + instant(): Instant
+    + getZone(): ZoneId
+    + withZone(z: ZoneId): Clock
+  }
+
+  Clock <|-- ScenarioClock
+}
+
+' 2-column vertical stacking so diagram fits cleanly without clipping
+TariffPolicy -[hidden]down-> HourlyTariff
+HourlyTariff -[hidden]down-> VehicleMatcher
+Cosine -[hidden]down-> SlotAllocator
+PlateRecognizer -[hidden]down-> SimulatedPlateRecognizer
+SimulatedPlateRecognizer -[hidden]down-> ParkingException
+DuplicateResourceException -[hidden]down-> Clock
+
+@enduml

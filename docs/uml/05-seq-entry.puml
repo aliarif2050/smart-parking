@@ -1,0 +1,90 @@
+@startuml 05-seq-entry
+skinparam dpi 300
+skinparam shadowing false
+autonumber
+
+title F1: Automated Vehicle Entry Sequence (with Low-Confidence & Fallback Paths)
+
+actor Guard
+participant GateController
+participant EntryService
+participant "PlateRecognizer\n<<port>>" as PlateRecognizer
+participant PlateVoter
+participant PlateNormalizer
+participant FlaggedPlateRepository
+participant SlotService
+participant AlertService
+participant ParkingSessionRepository
+participant "EventPublisher\n<<port>>" as EventPublisher
+
+Guard -> GateController : POST /api/gates/{gateId}/entry (image)
+activate GateController
+GateController -> EntryService : enter(gateId, frame)
+activate EntryService
+
+EntryService -> PlateRecognizer : recognize(frame)
+activate PlateRecognizer
+
+alt PlateRecognitionException (recognizer timeout / 503)
+  PlateRecognizer -->> EntryService : throws PlateRecognitionException
+  deactivate PlateRecognizer
+  EntryService --> GateController : RecognizerUnavailable (prompt manual entry / QR)
+  GateController --> Guard : 503 / Show manual plate & QR ticket form
+else Reads returned
+  PlateRecognizer --> EntryService : List<PlateVoter.Read>
+  deactivate PlateRecognizer
+
+  EntryService -> PlateVoter : elect(reads)
+  activate PlateVoter
+  PlateVoter --> EntryService : Optional<Vote(plate, averageConfidence)>
+  deactivate PlateVoter
+
+  opt Vote present
+    EntryService -> PlateNormalizer : normalize(vote.plate(), lot.plateFormat())
+    PlateNormalizer --> EntryService : normalisedPlate, patternValid
+  end
+
+  alt Vote empty OR averageConfidence < 0.80 OR !patternValid (Low Confidence)
+    EntryService -> AlertService : raiseIfAbsent(lotId, MISREAD_PLATE, MEDIUM, details, null)
+    activate AlertService
+    AlertService -> EventPublisher : publish(AlertRaised)
+    deactivate AlertService
+    EntryService --> GateController : ManualReviewRequired(rawReads, alertId)
+    GateController --> Guard : Show MISREAD_PLATE alert & manual form
+
+    Guard -> GateController : POST /api/gates/{gateId}/entry/manual (plate or QR)
+    GateController -> EntryService : enter(gateId, manualPlate)
+  end
+
+  EntryService -> ParkingSessionRepository : existsActiveByLotAndPlate(lotId, plate)
+  alt Active session already exists for plate (409)
+    EntryService --> GateController : throw DuplicateResourceException
+    GateController --> Guard : 409 Conflict (ProblemDetail)
+  else No duplicate active session
+    EntryService -> FlaggedPlateRepository : findByPlateAndActiveTrue(plate)
+    opt Plate is flagged
+      EntryService -> AlertService : raiseIfAbsent(lotId, FLAGGED_PLATE, HIGH, reason, null)
+      AlertService -> EventPublisher : publish(AlertRaised)
+    end
+
+    EntryService -> SlotService : allocateNearestSlot(lotId, plate)
+    activate SlotService
+    SlotService --> EntryService : assignedSlot (booked slot or lowest distance_rank)
+    deactivate SlotService
+
+    EntryService -> ParkingSessionRepository : save(ParkingSession [ACTIVE])
+    EntryService -> EventPublisher : publish(VehicleEntered)
+    note right of EventPublisher
+      Published after TX commit to
+      /topic/lots/{lotId}/slots and
+      /topic/gates/{gateId}/display
+    end note
+
+    EntryService --> GateController : EntryResponse(sessionId, plate, assignedSlot, ticketCode)
+    GateController --> Guard : 201 Created + open barrier + update entrance display
+  end
+end
+
+deactivate EntryService
+deactivate GateController
+@enduml

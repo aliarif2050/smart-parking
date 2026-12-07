@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "job_id": "7f3c2a",
+  "versions": {
+    "rfdetr": "1.13.0",
+    "paddleocr": "3.8.0",
+    "paddlepaddle": "3.3.1",
+    "onnxruntime": "1.32.0",
+    "reid_model": "vehicle-reid-0001"
+  },
+  "counts": {
+    "plate_reads": 5,
+    "fingerprints": 2,
+    "occupancy": 10
+  },
+  "sha256": {
+    "fingerprints.jsonl": "e777b18e01a3404dec06c64148102aa2f672570853b8f316c5944d0ed3a51b90",
+    "occupancy.jsonl": "62c01d2ecdbd521ca334e82f58e4827775525b2d72008fae77e6dc7aa95d5d3f",
+    "plate_reads.jsonl": "923080916b05556d1128819f045c968088f8d11d7ba8dcadad63d81b27c182a1"
+  }
+}

@@ -1,0 +1,81 @@
+@startuml 06-seq-wrong-slot
+skinparam dpi 300
+skinparam shadowing false
+autonumber
+
+title F2: Wrong-Slot Detection & Correction Sequence (Debouncer + Re-ID + Guard Fallback)
+
+participant "OccupancySource\n(Camera / Replay)" as Source
+participant SlotController
+participant SlotService
+participant OccupancyDebouncer
+participant ParkingSessionRepository
+participant "VehicleMatcher\n(Cosine)" as VehicleMatcher
+participant SlotRepository
+participant AlertService
+participant "EventPublisher\n<<port>>" as EventPublisher
+actor Guard
+
+Source -> SlotController : POST /api/slots/{observedSlotId}/observations\n(occupied=true, coverage, embedding)
+activate SlotController
+SlotController -> SlotService : recordObservation(observedSlotId, occupied, coverage, fp)
+activate SlotService
+
+SlotService -> OccupancyDebouncer : observe(observedSlotId, occupied)
+activate OccupancyDebouncer
+
+alt Fewer than 3 identical consecutive observations
+  OccupancyDebouncer --> SlotService : Optional.empty() (debounced)
+  SlotService --> SlotController : 202 Accepted (no state change)
+else 3 consecutive identical observations confirm OCCUPIED
+  OccupancyDebouncer --> SlotService : StateConfirmed(OCCUPIED)
+  deactivate OccupancyDebouncer
+
+  SlotService -> ParkingSessionRepository : findUnparkedAssignedToSlot(observedSlotId)
+  alt Car parked in its assigned slot
+    SlotService -> ParkingSessionRepository : markParked(session, observedSlotId)
+    SlotService -> SlotRepository : updateStatus(observedSlotId, OCCUPIED)
+    SlotService -> EventPublisher : publish(SlotChanged)
+  else Slot is NOT the session's assigned slot (wrong-slot event)
+    SlotService -> ParkingSessionRepository : findUnparkedActiveInLot(lotId)
+    ParkingSessionRepository --> SlotService : waitingSessions
+
+    alt waitingSessions.size() == 0
+      SlotService -> AlertService : raiseIfAbsent(lotId, UNKNOWN_VEHICLE, MEDIUM, msg, null)
+      AlertService -> EventPublisher : publish(AlertRaised)
+    else waitingSessions.size() == 1 (Single waiting car)
+      SlotService -> SlotRepository : updateStatus(assignedSlotId, FREE)
+      SlotService -> SlotRepository : updateStatus(observedSlotId, OCCUPIED)
+      SlotService -> ParkingSessionRepository : relocateActualSlot(session, observedSlotId)
+      SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, LOW, "Auto-remapped", session.id)
+      SlotService -> EventPublisher : publish(WrongSlotRemapped)
+    else waitingSessions.size() > 1 (Multiple waiting cars -> Re-ID)
+      SlotService -> VehicleMatcher : decide(seenFingerprint, waitingFingerprints)
+      activate VehicleMatcher
+      VehicleMatcher --> SlotService : decision: VehicleMatcher.Decision
+      deactivate VehicleMatcher
+
+      alt Decision is Match(sessionId, score) [score >= minScore & margin >= minMargin]
+        SlotService -> SlotRepository : updateStatus(matched.assignedSlotId, FREE)
+        SlotService -> SlotRepository : updateStatus(observedSlotId, OCCUPIED)
+        SlotService -> ParkingSessionRepository : relocateActualSlot(matched, observedSlotId)
+        SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, LOW, "Re-ID matched", sessionId)
+        SlotService -> EventPublisher : publish(WrongSlotRemapped)
+      else Decision is AskGuard(reason) [below threshold or look-alike cars]
+        SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, MEDIUM, reason, null)
+        AlertService -> EventPublisher : publish(AlertRaised)
+        EventPublisher --> Guard : Push alert + candidate photos via /topic/alerts
+
+        Guard -> SlotController : POST /api/sessions/{sessionId}/relocate (actualSlotId=observedSlotId)
+        SlotController -> SlotService : relocateSession(sessionId, observedSlotId)
+        SlotService -> SlotRepository : free old slot & occupy observedSlotId
+        SlotService -> ParkingSessionRepository : relocateActualSlot(session, observedSlotId)
+        SlotService -> EventPublisher : publish(SlotChanged)
+      end
+    end
+  end
+end
+
+deactivate SlotService
+deactivate SlotController
+@enduml

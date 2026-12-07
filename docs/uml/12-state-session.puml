@@ -1,0 +1,34 @@
+@startuml 12-state-session
+!pragma layout smetana
+skinparam dpi 300
+skinparam shadowing false
+
+title ParkingSession State Machine (SessionStatus)
+
+[*] --> ACTIVE : Vehicle enters\n[EntryService.enter]\nallocate assignedSlot
+
+state ACTIVE {
+  [*] --> Unparked : entryAt set,\nassignedSlot reserved
+  Unparked --> Parked : OccupancyDebouncer confirms\n3x occupied at assignedSlot\n[parkedAt set]
+  Unparked --> Parked : Wrong-slot resolved\n(single car / VehicleMatcher /\nGuard relocate) [actualSlot updated]
+}
+
+ACTIVE --> AWAITING_PAYMENT : Vehicle arrives at exit\n[ExitService.exit]\nfee calculated via TariffPolicy
+
+ACTIVE --> CANCELLED : Session aborted /\nvoided by Guard or Admin
+
+AWAITING_PAYMENT --> AWAITING_PAYMENT : PaymentGateway returns\nDECLINED or TIMEOUT\n[barrier stays closed; retry allowed]
+
+AWAITING_PAYMENT --> CLOSED : Fee == Rs 0 (within 10-min grace)\nOR PaymentGateway SUCCEEDED\n[Receipt issued; slot freed; barrier opens]
+
+CLOSED --> [*]
+CANCELLED --> [*]
+
+note right of CLOSED
+  Terminal states: CLOSED and CANCELLED.
+  SessionStatus.canMoveTo(next) returns false;
+  any transition attempt throws
+  IllegalTransitionException (TC-29).
+end note
+
+@enduml

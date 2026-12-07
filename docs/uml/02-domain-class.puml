@@ -1,0 +1,331 @@
+@startuml 02-domain-class
+!pragma layout smetana
+top to bottom direction
+skinparam dpi 300
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+
+title Smart City Online Parking — Domain Model Class Diagram
+
+package "domain.user" {
+  enum Role {
+    DRIVER
+    GUARD
+    ADMIN
+    --
+    + authority(): String
+  }
+
+  class User <<entity>> {
+    - id: Long
+    - fullName: String
+    - email: String
+    - passwordHash: String
+    - role: Role
+    - enabled: boolean
+    - createdAt: Instant
+  }
+
+  class Vehicle <<entity>> {
+    - id: Long
+    - plate: PlateNumber
+    - type: String
+  }
+}
+
+package "domain.plate & money" {
+  class PlateNumber <<record>> {
+    - value: String
+    --
+    + {static} of(raw: String): PlateNumber
+  }
+
+  enum PlateFormat {
+    PAKISTAN
+    BRAZIL
+    POLAND
+    ANY
+    --
+    + accepts(plate: PlateNumber): boolean
+  }
+
+  class Money <<immutable>> {
+    + {static} ZERO: Money
+    - paisa: long
+    --
+    + {static} ofPaisa(paisa: long): Money
+    + {static} ofRupees(rupees: int): Money
+    + plus(other: Money): Money
+    + times(count: int): Money
+    + paisa(): long
+    + compareTo(o: Money): int
+  }
+
+  class FlaggedPlate <<entity>> {
+    - id: Long
+    - plate: PlateNumber
+    - reason: String
+    - active: boolean
+  }
+}
+
+package "domain.lot & slot" {
+  class ParkingLot <<entity>> {
+    - id: Long
+    - name: String
+    - address: String
+    - latitude: double
+    - longitude: double
+    - plateFormat: PlateFormat
+    - active: boolean
+  }
+
+  class Section <<entity>> {
+    - id: Long
+    - code: String
+  }
+
+  class Slot <<entity>> {
+    - id: Long
+    - number: int
+    - distanceRank: int
+    - status: SlotStatus
+    - version: long
+    --
+    + canAllocate(): boolean
+  }
+
+  enum SlotStatus {
+    FREE
+    RESERVED
+    OCCUPIED
+    OUT_OF_SERVICE
+  }
+
+  interface TariffPolicy <<sealed>> {
+    + feeFor(entry: Instant, exit: Instant): Money
+  }
+}
+
+package "domain.booking & session" {
+  class TimeWindow <<value>> {
+    - start: Instant
+    - end: Instant
+    --
+    + overlaps(other: TimeWindow): boolean
+  }
+
+  class Booking <<entity>> {
+    - id: Long
+    - plate: PlateNumber
+    - window: TimeWindow
+    - status: BookingStatus
+    - createdAt: Instant
+  }
+
+  enum BookingStatus {
+    CONFIRMED
+    CHECKED_IN
+    COMPLETED
+    CANCELLED
+    EXPIRED
+  }
+
+  class ParkingSession <<entity>> {
+    - id: Long
+    - plate: PlateNumber
+    - ticketCode: String
+    - entryAt: Instant
+    - parkedAt: Instant
+    - exitAt: Instant
+    - status: SessionStatus
+    - fee: Money
+    - source: String
+    - version: long
+    --
+    + transitionTo(next: SessionStatus): void
+    + relocateTo(actual: Slot): void
+    # checkRep(): void
+  }
+
+  enum SessionStatus {
+    ACTIVE
+    AWAITING_PAYMENT
+    CLOSED
+    CANCELLED
+    --
+    + canMoveTo(next: SessionStatus): boolean
+  }
+
+  class Payment <<entity>> {
+    - id: Long
+    - amount: Money
+    - method: String
+    - status: String
+    - gatewayRef: String
+    - idempotencyKey: String
+    - paidAt: Instant
+  }
+
+  class Receipt <<entity>> {
+    - id: Long
+    - receiptNo: String
+    - issuedAt: Instant
+  }
+}
+
+package "domain.alert & vision" {
+  class Alert <<entity>> {
+    - id: Long
+    - type: AlertType
+    - severity: AlertSeverity
+    - message: String
+    - createdAt: Instant
+    - acknowledgedAt: Instant
+    --
+    + acknowledge(by: User, at: Instant): void
+  }
+
+  enum AlertType {
+    LOT_FULL
+    OVERSTAY
+    FLAGGED_PLATE
+    MISREAD_PLATE
+    WRONG_SLOT
+    UNKNOWN_VEHICLE
+  }
+
+  enum AlertSeverity {
+    LOW
+    MEDIUM
+    HIGH
+  }
+
+  class VisionJob <<entity>> {
+    - id: Long
+    - jobKey: String
+    - status: VisionJobStatus
+    - createdAt: Instant
+    - resultsSha256: String
+    - failureReason: String
+    - versions: String
+  }
+
+  enum VisionJobStatus {
+    DRAFT
+    EXPORTED
+    READY
+    FAILED
+  }
+
+  class VisionClip <<entity>> {
+    - id: Long
+    - clipKey: String
+    - kind: String
+    - scenarioStart: Instant
+    - mediaPath: String
+  }
+
+  class ClipSlot <<entity>> {
+    - id: Long
+    - polygon: String
+  }
+
+  class PlateRead <<entity>> {
+    - id: Long
+    - tMs: long
+    - cropPath: String
+    - gate: String
+    - rawText: String
+    - normalised: PlateNumber
+    - confidence: double
+    - source: String
+    - outcome: String
+    - capturedAt: Instant
+  }
+
+  class OccupancyRead <<entity>> {
+    - id: Long
+    - tMs: long
+    - occupied: boolean
+    - coverage: double
+  }
+
+  class VehicleFingerprint <<immutable>> {
+    - v: RealVector
+    --
+    + similarity(other: VehicleFingerprint): double
+    - checkRep(): void
+  }
+
+  class ReplayRun <<entity>> {
+    - id: Long
+    - state: String
+    - startedAt: Instant
+    - finishedAt: Instant
+  }
+}
+
+' Lot - Section - Slot Composition
+ParkingLot "1" *-- "1..*" Section : contains >
+Section "1" *-- "1..*" Slot : contains >
+ParkingLot "1" *-- "1..*" TariffPolicy : prices with >
+ParkingLot "1" --> "1" PlateFormat
+Slot "1" --> "1" SlotStatus
+
+' Users, Vehicles, Bookings
+User "1" --> "1" Role
+User "1" --> "0..*" Vehicle : registers >
+User "1" --> "0..*" Booking : books >
+User "1" --> "0..*" Alert : acknowledges >
+User "1" --> "0..*" VisionJob : creates >
+
+Slot "1" --> "0..*" Booking : reserved for >
+Booking "1" *-- "1" TimeWindow
+Booking "1" --> "1" BookingStatus
+
+' Sessions, Payments, Receipts
+ParkingLot "1" --> "0..*" ParkingSession : hosts >
+ParkingSession "0..*" --> "1" Slot : assignedSlot >
+ParkingSession "0..*" --> "0..1" Slot : actualSlot >
+ParkingSession "0..1" --> "0..1" Booking : fulfills >
+ParkingSession "1" --> "1" SessionStatus
+ParkingSession "1" *-- "0..*" Payment : settles >
+Payment "1" *-- "0..1" Receipt : generates >
+ParkingSession "0..1" o-- "0..1" VehicleFingerprint : gateAppearance >
+
+' Alerts
+ParkingLot "1" --> "0..*" Alert : emits >
+Alert "0..*" --> "0..1" ParkingSession : relates to >
+Alert "1" --> "1" AlertType
+Alert "1" --> "1" AlertSeverity
+
+' Vision & Replay
+ParkingLot "1" --> "0..*" VisionJob : owns >
+VisionJob "1" *-- "1..*" VisionClip : contains >
+VisionJob "1" --> "1" VisionJobStatus
+VisionJob "1" --> "0..*" ReplayRun : executed by >
+ReplayRun "0..1" --> "0..*" ParkingSession : produces >
+
+VisionClip "1" *-- "0..*" ClipSlot : maps >
+ClipSlot "0..*" --> "1" Slot : targets >
+VisionClip "0..1" --> "0..*" PlateRead : yields >
+VisionClip "1" --> "0..*" OccupancyRead : yields >
+OccupancyRead "0..*" --> "1" Slot : observes >
+OccupancyRead "0..*" o-- "0..1" VehicleFingerprint : slotAppearance >
+
+' Clean non-overlapping layout hints
+User -[hidden]right-> VisionJob
+VisionJob -[hidden]right-> ParkingLot
+ParkingLot -[hidden]right-> ParkingSession
+ParkingSession -[hidden]right-> PlateNumber
+ParkingLot -[hidden]down-> Section
+Section -[hidden]down-> Slot
+PlateNumber -[hidden]down-> PlateFormat
+PlateFormat -[hidden]down-> Money
+Money -[hidden]down-> FlaggedPlate
+
+@enduml

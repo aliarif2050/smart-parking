@@ -1,0 +1,135 @@
+@startuml 01-use-case
+!pragma layout smetana
+left to right direction
+skinparam dpi 300
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #475569
+}
+
+title Smart City Online Parking and Management System — Main Use Case Diagram
+
+actor "Driver" as driver
+actor "Guard" as guard
+actor "Administrator" as admin
+
+actor "Plate Recognition\nService" as prs <<system>>
+actor "Payment Gateway" as pg <<system>>
+actor "Scheduler" as sched <<system>>
+
+rectangle "Smart City Online Parking System" {
+
+  package "Authentication" {
+    usecase "Register / Login" as UC_Auth
+  }
+
+  package "F1: Automated Entry & Exit" {
+    usecase "Record vehicle entry" as UC_Entry
+    usecase "Enter plate manually" as UC_EntryManual
+    usecase "Issue QR ticket" as UC_QR
+    usecase "Recognize & vote plate" as UC_Recognize
+    usecase "Record vehicle exit" as UC_Exit
+    usecase "Resolve ambiguous\nexit match" as UC_AmbigExit
+  }
+
+  package "F2: Live Slot Tracking & Guidance" {
+    usecase "Allocate nearest slot" as UC_AllocSlot
+    usecase "Track live slot\noccupancy" as UC_TrackSlot
+    usecase "Resolve wrong-slot\nparking" as UC_WrongSlot
+    usecase "View entrance\nguidance display" as UC_Display
+  }
+
+  package "F3: City-Wide Availability & Booking" {
+    usecase "View city-wide\nlot availability" as UC_Avail
+    usecase "Book parking slot" as UC_Book
+    usecase "Cancel booking" as UC_CancelBook
+    usecase "Expire no-show\nbookings" as UC_ExpireBook
+  }
+
+  package "F4: Fees, Payment & Receipts" {
+    usecase "Calculate parking fee" as UC_CalcFee
+    usecase "Pay parking fee" as UC_Pay
+    usecase "Generate & view\nreceipt" as UC_Receipt
+  }
+
+  package "F5: Analytics, Reports & Alerts" {
+    usecase "Monitor analytics\n& forecast" as UC_Analytics
+    usecase "Export sessions CSV" as UC_CSV
+    usecase "View & acknowledge\nalerts" as UC_Alerts
+    usecase "Check overstay &\nraise alerts" as UC_SchedAlerts
+  }
+
+  package "Supporting Admin & Vision Operations" {
+    usecase "Manage lots, tariffs,\nusers & flagged plates" as UC_AdminCRUD
+    usecase "Prepare vision job\n& slot polygons" as UC_VisionJob
+    usecase "Import vision results" as UC_ImportVision
+    usecase "Replay footage" as UC_Replay
+  }
+}
+
+' Primary Actor Associations
+driver --> UC_Auth
+driver --> UC_Avail
+driver --> UC_Book
+driver --> UC_CancelBook
+driver --> UC_Pay
+driver --> UC_Receipt
+
+guard --> UC_Auth
+guard --> UC_Entry
+guard --> UC_EntryManual
+guard --> UC_QR
+guard --> UC_Exit
+guard --> UC_AmbigExit
+guard --> UC_TrackSlot
+guard --> UC_WrongSlot
+guard --> UC_Display
+guard --> UC_Pay
+guard --> UC_Alerts
+
+admin --> UC_Auth
+admin --> UC_TrackSlot
+admin --> UC_Display
+admin --> UC_Analytics
+admin --> UC_CSV
+admin --> UC_Alerts
+admin --> UC_AdminCRUD
+admin --> UC_VisionJob
+admin --> UC_ImportVision
+admin --> UC_Replay
+
+' Include & Extend Relationships
+UC_Entry ..> UC_Recognize : <<include>>
+UC_Entry ..> UC_AllocSlot : <<include>>
+UC_EntryManual ..> UC_Entry : <<extend>>
+UC_QR ..> UC_Entry : <<extend>>
+
+UC_Exit ..> UC_Recognize : <<include>>
+UC_Exit ..> UC_CalcFee : <<include>>
+UC_AmbigExit ..> UC_Exit : <<extend>>
+
+UC_WrongSlot ..> UC_TrackSlot : <<extend>>
+UC_CancelBook ..> UC_Book : <<extend>>
+UC_Pay ..> UC_Receipt : <<include>>
+
+UC_Replay ..> UC_Entry : <<include>>
+UC_Replay ..> UC_TrackSlot : <<include>>
+UC_Replay ..> UC_Exit : <<include>>
+
+' Secondary / System Actor Associations
+UC_Recognize --> prs
+UC_Pay --> pg
+UC_ExpireBook --> sched
+UC_SchedAlerts --> sched
+
+note right of UC_ImportVision
+  Supporting operational use cases
+  for offline Colab batch vision;
+  not a sixth feature.
+end note
+
+@enduml

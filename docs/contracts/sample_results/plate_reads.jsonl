@@ -1,0 +1,5 @@
+{"clip":"entry_01","t_ms":800,"raw":"ABC-123","confidence":0.93,"crop":null}
+{"clip":"entry_01","t_ms":1000,"raw":"ABC-123","confidence":0.89,"crop":null}
+{"clip":"entry_01","t_ms":1200,"raw":"A8C-123","confidence":0.61,"crop":null}
+{"clip":"exit_01","t_ms":800,"raw":"ABC-123","confidence":0.94,"crop":null}
+{"clip":"exit_01","t_ms":1000,"raw":"ABC-123","confidence":0.9,"crop":null}

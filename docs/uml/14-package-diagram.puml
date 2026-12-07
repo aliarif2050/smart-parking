@@ -1,0 +1,124 @@
+@startuml 14-package-diagram
+!pragma layout smetana
+top to bottom direction
+skinparam dpi 300
+skinparam shadowing false
+skinparam packageStyle folder
+skinparam nodesep 25
+skinparam ranksep 40
+
+title Smart City Online Parking — Package & Clean-Architecture Dependency Diagram
+
+package "pk.edu.nust.mcs.parking" {
+
+  package "web" as p_web {
+    package "web.dto" {
+      [AuthDtos & API DTOs]
+    }
+    [AuthController\nHealthController\nClassicJavaUiController] as web_core
+    [GateController\nSlotController\nLotController] as web_ops
+    [BookingController\nPaymentController\nAlertController] as web_driver
+    [AnalyticsController\nAdminController\nVisionController] as web_admin
+    [GlobalExceptionHandler] as web_err
+  }
+
+  package "application" as p_app {
+    package "application.auth" {
+      [AuthService]
+    }
+    package "application.vision" {
+      [VisionJobService\nVisionImportService]
+    }
+    package "application.replay" {
+      [ReplayEngine\nScenarioClock]
+    }
+    package "application.port" {
+      [PlateRecognizer\nOccupancySource\nPaymentGateway\nEventPublisher]
+    }
+    [EntryService, ExitService\nSlotService, BookingService] as app_core
+    [BillingService, AnalyticsService\nAlertService, ReportService] as app_biz
+  }
+
+  package "infrastructure" as p_infra {
+    package "infrastructure.persistence" {
+      [UserEntity, UserRepository\nJPA Entities & Repositories]
+    }
+    package "infrastructure.security" {
+      [SecurityConfig, UserPrincipal\nJpaUserDetailsService]
+    }
+    package "infrastructure.seed" {
+      [DemoAccountSeeder]
+    }
+    package "infrastructure.inference" {
+      [Simulated / Replay /\nHttpPlateRecognizer]
+    }
+    package "infrastructure.vision" {
+      [ResultsArchive, JobPackager\nJsonLinesReader, MediaStore]
+    }
+    package "infrastructure.payment & qr" {
+      [SimulatedPaymentGateway\nQrTicketGenerator]
+    }
+  }
+
+  package "domain (Pure Java — No Spring / No JPA)" as p_domain {
+    [domain.user (Role)] as d_user
+    [domain.error (ParkingException,\nPlateRecognitionException)] as d_err
+    [domain.plate (PlateNumber,\nPlateFormat, PlateNormalizer,\nPlateMatcher)] as d_plate
+    [domain.money (Money)] as d_money
+    [domain.tariff (TariffPolicy,\nHourlyTariff, FlatTariff, PeakTariff)] as d_tariff
+    [domain.slot (SlotStatus,\nSlotCandidate, SlotAllocator)] as d_slot
+    [domain.session (SessionStatus,\nParkingSession)] as d_sess
+    [domain.booking (TimeWindow,\nBookingStatus)] as d_book
+    [domain.occupancy (OccupancyDebouncer,\nRelocationResolver)] as d_occ
+    [domain.vision (VehicleFingerprint,\nVehicleMatcher, PlateVoter)] as d_vis
+    [domain.analytics (OccupancyForecaster,\nHeatmapBuilder)] as d_ana
+    [domain.alert (AlertType,\nAlertSeverity)] as d_alert
+    [domain.event (ParkingEvent,\nEventLog<E>)] as d_evt
+    [domain.util (Page helpers)] as d_util
+  }
+
+  package "tools" as p_tools {
+    [ConceptIndexer]
+  }
+}
+
+' Architectural Dependency Rule: web -> application -> domain <- infrastructure
+p_web ..> p_app : invokes services & ports
+p_web ..> p_domain : uses domain types & exceptions
+p_app ..> p_domain : orchestrates rules & ADTs
+p_infra ..> p_app : implements ports
+p_infra ..> p_domain : maps & persists entities
+
+' Clean 2D layout arrangement inside domain & infrastructure
+web_core -[hidden]right-> web_ops
+web_driver -[hidden]right-> web_admin
+web_core -[hidden]down-> web_driver
+
+[AuthService] -[hidden]down-> [VisionJobService\nVisionImportService]
+app_core -[hidden]down-> app_biz
+[VisionJobService\nVisionImportService] -[hidden]right-> [ReplayEngine\nScenarioClock]
+
+d_user -[hidden]right-> d_err
+d_err -[hidden]right-> d_plate
+d_plate -[hidden]right-> d_money
+
+d_tariff -[hidden]right-> d_slot
+d_slot -[hidden]right-> d_sess
+d_sess -[hidden]right-> d_book
+
+d_occ -[hidden]right-> d_vis
+d_vis -[hidden]right-> d_ana
+d_ana -[hidden]right-> d_alert
+d_alert -[hidden]right-> d_evt
+
+d_user -[hidden]down-> d_tariff
+d_tariff -[hidden]down-> d_occ
+d_evt -[hidden]down-> d_util
+
+note bottom of d_util
+  Strict dependency rule:
+  web -> application -> domain <- infrastructure
+  domain imports only JDK + Commons Text / Math.
+end note
+
+@enduml

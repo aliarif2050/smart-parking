@@ -1,0 +1,254 @@
+@startuml 13-er-diagram
+!pragma layout smetana
+left to right direction
+skinparam dpi 300
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+hide empty methods
+
+title Smart City Online Parking — Entity-Relationship Diagram (V1__schema.sql)
+
+entity "app_user" as app_user {
+  * id : BIGINT <<PK>>
+  --
+  full_name : VARCHAR(120)
+  * email : VARCHAR(190) <<UQ>>
+  password_hash : VARCHAR(255)
+  role : VARCHAR(20)
+  enabled : BOOLEAN
+  created_at : TIMESTAMPTZ
+}
+
+entity "vehicle" as vehicle {
+  * id : BIGINT <<PK>>
+  --
+  * user_id : BIGINT <<FK>>
+  * plate : VARCHAR(16) <<UQ>>
+  type : VARCHAR(32)
+}
+
+entity "parking_lot" as parking_lot {
+  * id : BIGINT <<PK>>
+  --
+  * name : VARCHAR(120) <<UQ>>
+  address : VARCHAR(255)
+  latitude : DOUBLE
+  longitude : DOUBLE
+  plate_format : VARCHAR(32)
+  active : BOOLEAN
+}
+
+entity "section" as section {
+  * id : BIGINT <<PK>>
+  --
+  * lot_id : BIGINT <<FK, UQ1>>
+  * code : VARCHAR(16) <<UQ1>>
+}
+
+entity "slot" as slot {
+  * id : BIGINT <<PK>>
+  --
+  * section_id : BIGINT <<FK, UQ1>>
+  * number : INT <<UQ1>>
+  distance_rank : INT
+  status : VARCHAR(32)
+  version : BIGINT
+}
+
+entity "tariff" as tariff {
+  * id : BIGINT <<PK>>
+  --
+  * lot_id : BIGINT <<FK>>
+  type : VARCHAR(20)
+  rate_paisa : BIGINT
+  peak_rate_paisa : BIGINT
+  peak_start : TIME
+  peak_end : TIME
+  grace_minutes : INT
+}
+
+entity "booking" as booking {
+  * id : BIGINT <<PK>>
+  --
+  * user_id : BIGINT <<FK>>
+  * slot_id : BIGINT <<FK>>
+  plate : VARCHAR(16)
+  start_at : TIMESTAMPTZ
+  end_at : TIMESTAMPTZ
+  status : VARCHAR(32)
+  created_at : TIMESTAMPTZ
+}
+
+entity "vision_job" as vision_job {
+  * id : BIGINT <<PK>>
+  --
+  * job_key : VARCHAR(32) <<UQ>>
+  * lot_id : BIGINT <<FK>>
+  status : VARCHAR(24)
+  * created_by : BIGINT <<FK>>
+  created_at : TIMESTAMPTZ
+  results_sha256 : VARCHAR(64)
+  failure_reason : VARCHAR(500)
+  versions : TEXT
+}
+
+entity "vision_clip" as vision_clip {
+  * id : BIGINT <<PK>>
+  --
+  * job_id : BIGINT <<FK, UQ1>>
+  * clip_key : VARCHAR(40) <<UQ1>>
+  kind : VARCHAR(16)
+  scenario_start : TIMESTAMPTZ
+  media_path : VARCHAR(500)
+}
+
+entity "clip_slot" as clip_slot {
+  * id : BIGINT <<PK>>
+  --
+  * clip_id : BIGINT <<FK, UQ1>>
+  * slot_id : BIGINT <<FK, UQ1>>
+  polygon : TEXT
+}
+
+entity "replay_run" as replay_run {
+  * id : BIGINT <<PK>>
+  --
+  * job_id : BIGINT <<FK>>
+  state : VARCHAR(24)
+  started_at : TIMESTAMPTZ
+  finished_at : TIMESTAMPTZ
+}
+
+entity "parking_session" as parking_session {
+  * id : BIGINT <<PK>>
+  --
+  * lot_id : BIGINT <<FK>>
+  plate : VARCHAR(16)
+  * ticket_code : VARCHAR(64) <<UQ>>
+  * assigned_slot_id : BIGINT <<FK>>
+  actual_slot_id : BIGINT <<FK>>
+  booking_id : BIGINT <<FK>>
+  entry_at : TIMESTAMPTZ
+  parked_at : TIMESTAMPTZ
+  exit_at : TIMESTAMPTZ
+  status : VARCHAR(32)
+  fee_paisa : BIGINT
+  source : VARCHAR(24)
+  replay_run_id : BIGINT <<FK>>
+  version : BIGINT
+}
+
+entity "payment" as payment {
+  * id : BIGINT <<PK>>
+  --
+  * session_id : BIGINT <<FK>>
+  amount_paisa : BIGINT
+  method : VARCHAR(32)
+  status : VARCHAR(24)
+  gateway_ref : VARCHAR(120)
+  * idempotency_key : VARCHAR(120) <<UQ>>
+  paid_at : TIMESTAMPTZ
+}
+
+entity "receipt" as receipt {
+  * id : BIGINT <<PK>>
+  --
+  * payment_id : BIGINT <<FK, UQ>>
+  * receipt_no : VARCHAR(64) <<UQ>>
+  issued_at : TIMESTAMPTZ
+}
+
+entity "plate_read" as plate_read {
+  * id : BIGINT <<PK>>
+  --
+  clip_id : BIGINT <<FK>>
+  t_ms : BIGINT
+  crop_path : VARCHAR(500)
+  gate : VARCHAR(64)
+  raw_text : VARCHAR(64)
+  normalised : VARCHAR(16)
+  confidence : DOUBLE
+  source : VARCHAR(24)
+  outcome : VARCHAR(32)
+  captured_at : TIMESTAMPTZ
+}
+
+entity "flagged_plate" as flagged_plate {
+  * id : BIGINT <<PK>>
+  --
+  * plate : VARCHAR(16) <<UQ>>
+  reason : VARCHAR(255)
+  active : BOOLEAN
+}
+
+entity "occupancy_read" as occupancy_read {
+  * id : BIGINT <<PK>>
+  --
+  * clip_id : BIGINT <<FK>>
+  * slot_id : BIGINT <<FK>>
+  t_ms : BIGINT
+  occupied : BOOLEAN
+  coverage : DOUBLE
+  fingerprint : BYTEA
+}
+
+entity "vehicle_fingerprint" as vehicle_fingerprint {
+  * id : BIGINT <<PK>>
+  --
+  session_id : BIGINT <<FK>>
+  clip_id : BIGINT <<FK>>
+  vector : BYTEA
+  model : VARCHAR(64)
+}
+
+entity "alert" as alert {
+  * id : BIGINT <<PK>>
+  --
+  * lot_id : BIGINT <<FK>>
+  type : VARCHAR(32)
+  severity : VARCHAR(16)
+  message : VARCHAR(500)
+  session_id : BIGINT <<FK>>
+  created_at : TIMESTAMPTZ
+  acknowledged_at : TIMESTAMPTZ
+  acknowledged_by : BIGINT <<FK>>
+}
+
+app_user ||--o{ vehicle
+app_user ||--o{ booking
+app_user ||--o{ vision_job : created_by
+app_user |o--o{ alert : acknowledged_by
+
+parking_lot ||--|{ section
+parking_lot ||--|{ tariff
+parking_lot ||--o{ parking_session
+parking_lot ||--o{ vision_job
+parking_lot ||--o{ alert
+
+section ||--|{ slot
+
+slot ||--o{ booking
+slot ||--o{ clip_slot
+slot ||--o{ occupancy_read
+slot ||--o{ parking_session : assigned_slot_id
+slot |o--o{ parking_session : actual_slot_id
+
+booking |o--o| parking_session
+
+vision_job ||--|{ vision_clip
+vision_job ||--o{ replay_run
+replay_run |o--o{ parking_session
+
+vision_clip ||--o{ clip_slot
+vision_clip |o--o{ plate_read
+vision_clip ||--o{ occupancy_read
+vision_clip |o--o{ vehicle_fingerprint
+
+parking_session ||--o{ payment
+parking_session |o--o{ vehicle_fingerprint
+parking_session |o--o{ alert
+
+payment ||--o| receipt
+
+@enduml

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "job_id": "7f3c2a",
+  "clips": [
+    {
+      "id": "entry_01",
+      "kind": "ENTRY",
+      "file": "clips/entry_01.mp4"
+    },
+    {
+      "id": "lot_01",
+      "kind": "LOT",
+      "file": "clips/lot_01.mp4",
+      "slots": [
+        {
+          "slot": "S1-02",
+          "polygon": [
+            [
+              0.42,
+              0.45
+            ],
+            [
+              0.68,
+              0.45
+            ],
+            [
+              0.68,
+              0.72
+            ],
+            [
+              0.42,
+              0.72
+            ]
+          ]
+        },
+        {
+          "slot": "S1-07",
+          "polygon": [
+            [
+              0.1,
+              0.45
+            ],
+            [
+              0.38,
+              0.45
+            ],
+            [
+              0.38,
+              0.72
+            ],
+            [
+              0.1,
+              0.72
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exit_01",
+      "kind": "EXIT",
+      "file": "clips/exit_01.mp4"
+    }
+  ]
+}

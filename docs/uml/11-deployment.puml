@@ -1,0 +1,71 @@
+@startuml 11-deployment
+!pragma layout smetana
+skinparam dpi 300
+skinparam shadowing false
+skinparam nodesep 35
+skinparam ranksep 45
+
+title Smart City Online Parking — Prototype & Intended Production Deployment Diagrams
+
+package "Prototype / Demo Layout (Implemented)" {
+  node "User / Guard / Admin Workstation\n<<Browser>>" as proto_browser {
+    artifact "React 19 SPA / Thymeleaf UI\n(Leaflet, Recharts, H.264 Player)" as proto_ui
+  }
+
+  node "Application Server\n<<JVM 21 -ea>>" as proto_app {
+    artifact "smart-parking.jar\n(Spring Boot 4.1.3)" as proto_jar {
+      component "Web / REST / STOMP" as proto_web
+      component "Application & Domain" as proto_dom
+      component "Simulated / Replay Vision\n& SimulatedPaymentGateway" as proto_sim
+      component "MediaStore (./media)" as proto_media
+    }
+  }
+
+  database "Database Node\n<<PostgreSQL 17/18\nor H2 PostgreSQL mode>>" as proto_db {
+    artifact "Flyway Schema (V1..V2)\n& Parking Data" as proto_schema
+  }
+
+  node "Local Inference Node\n<<Optional Python 3.12>>" as proto_py {
+    artifact "FastAPI Service\n(POST /v1/plates/read)" as proto_fastapi
+  }
+
+  cloud "Google Colab Runtime\n<<Offline GPU Batch>>" as proto_colab {
+    artifact "vision_batch.ipynb\n(RF-DETR, PaddleOCR, vehicle-reid-0001)" as proto_nb
+  }
+
+  proto_browser <--> proto_jar : "HTTP/HTTPS (REST + Session Cookie + CSRF)\nWS/WSS (STOMP /topic/*)\nHTTP Range (/media/**)"
+  proto_jar --> proto_db : "\nJDBC / TCP :5432\n(JPA + Pessimistic Locks)"
+  proto_jar ..> proto_py : "HTTP / JSON :8000\n(Optional; 2s/15s timeout)"
+  proto_browser <..> proto_colab : "Manual file transfer via GUI\n(upload job_<id>.zip / download results_<id>.zip)"
+}
+
+package "Intended Production Layout (Future)" {
+  node "Gate Kiosks & Entrance Displays\n<<Embedded Browser / Kiosk>>" as prod_gate
+  node "Driver & Admin Browsers\n<<Mobile / Desktop>>" as prod_client
+  node "Gate & Overhead IP Cameras\n<<CCTV Hardware>>" as prod_cam
+
+  node "TLS Reverse Proxy / Load Balancer\n<<Nginx / Ingress>>" as prod_lb
+
+  node "Application Server Cluster\n<<JVM 21 -ea>>" as prod_app {
+    artifact "smart-parking.jar\n(Spring Boot Cluster)" as prod_jar
+  }
+
+  node "On-Site GPU Inference Server\n<<CUDA + ONNX Runtime>>" as prod_gpu {
+    artifact "Live Vision Service\n(RF-DETR + PaddleOCR + Re-ID)" as prod_infer
+  }
+
+  database "Managed PostgreSQL 17/18\n<<Primary + Read Replica>>" as prod_db
+  storage "Shared Media Storage\n<<S3 / NAS>>" as prod_s3
+  cloud "External Payment Gateway\n<<PCI-DSS Provider>>" as prod_pg
+
+  prod_client --> prod_lb : "HTTPS (TLS 1.3) +\nWSS (STOMP)"
+  prod_gate --> prod_lb : "HTTPS (TLS 1.3) +\nWSS (Display)"
+  prod_lb --> prod_jar : "HTTP / WS\n(Internal)"
+  prod_cam --> prod_infer : "RTSP / H.264 Stream"
+  prod_infer --> prod_jar : "HTTPS / gRPC\n(Live Observations)"
+  prod_jar --> prod_db : "JDBC over TLS :5432"
+  prod_jar --> prod_s3 : "HTTPS / S3 API\n(Crops & Clips)"
+  prod_jar --> prod_pg : "HTTPS REST\n(Idempotent Charge API)"
+}
+
+@enduml
