@@ -100,7 +100,6 @@ export function GuardWorkQueuePage() {
   // Payment for awaiting session
   const [paymentTarget, setPaymentTarget] = useState<PendingPaymentTarget | null>(null);
   const [payMethod, setPayMethod] = useState<PaymentMethod>('CASH_GUARD');
-  const [payOutcome, setPayOutcome] = useState<PaymentOutcome>('APPROVE');
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -373,14 +372,14 @@ export function GuardWorkQueuePage() {
     }
   };
 
-  const handlePaySubmit = async () => {
-    if (!paymentTarget) return;
+  const handlePaySubmit = async (outcome: PaymentOutcome) => {
+    if (!paymentTarget || paySubmitting) return;
     setPaySubmitting(true);
     setPayError(null);
     try {
       const res = await paymentsApi.pay(paymentTarget.sessionId, {
         method: payMethod,
-        outcome: payOutcome,
+        outcome,
         idempotencyKey,
       });
       setPayResult(res);
@@ -457,7 +456,13 @@ export function GuardWorkQueuePage() {
   };
 
   const barrierIsOpen =
-    Boolean(gateDisplay && (gateDisplay.status === 'ASSIGNED' || gateDisplay.status === 'BARRIER_OPEN' || gateDisplay.status === 'CLOSED')) ||
+    Boolean(
+      gateDisplay &&
+        (gateDisplay.status === 'ASSIGNED' ||
+          gateDisplay.status === 'EXIT_OPEN' ||
+          gateDisplay.status === 'BARRIER_OPEN' ||
+          gateDisplay.status === 'CLOSED')
+    ) ||
     Boolean(payResult?.barrierOpen) ||
     Boolean(manualExitResult?.barrierOpen) ||
     Boolean(camExitResult?.session?.barrierOpen);
@@ -947,8 +952,8 @@ export function GuardWorkQueuePage() {
             </div>
           )}
 
-          <div className="row-wrap">
-            <div className="field" style={{ minWidth: '180px' }}>
+          <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
+            <div className="field" style={{ minWidth: '220px' }}>
               <label htmlFor="pay-method">Method</label>
               <select
                 id="pay-method"
@@ -962,29 +967,36 @@ export function GuardWorkQueuePage() {
               </select>
             </div>
 
-            <div className="field" style={{ minWidth: '180px' }}>
-              <label htmlFor="pay-outcome">Gateway Outcome</label>
-              <select
-                id="pay-outcome"
-                className="select"
-                value={payOutcome}
-                onChange={(e) => setPayOutcome(e.target.value as PaymentOutcome)}
+            <div className="row-wrap" style={{ alignSelf: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={paySubmitting || paymentTarget.barrierOpen}
+                onClick={() => void handlePaySubmit('APPROVE')}
               >
-                <option value="APPROVE">Approve</option>
-                <option value="DECLINE">Decline (TC-21)</option>
-                <option value="TIMEOUT">Timeout</option>
-              </select>
+                Approve
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={paySubmitting || paymentTarget.barrierOpen}
+                onClick={() => void handlePaySubmit('DECLINE')}
+              >
+                Decline
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={paySubmitting || paymentTarget.barrierOpen}
+                onClick={() => void handlePaySubmit('TIMEOUT')}
+              >
+                Timeout
+              </button>
             </div>
+          </div>
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ alignSelf: 'flex-end' }}
-              disabled={paySubmitting || paymentTarget.barrierOpen}
-              onClick={() => void handlePaySubmit()}
-            >
-              {paySubmitting ? 'Processing...' : 'Submit Payment'}
-            </button>
+          <div className="field-hint">
+            Idempotency Key: <code>{idempotencyKey}</code>
           </div>
 
           {payResult && (
@@ -992,22 +1004,23 @@ export function GuardWorkQueuePage() {
               className={payResult.barrierOpen ? 'banner-success' : 'banner-error'}
               role="status"
             >
-              <div>
-                <strong>
-                  {payResult.status}: {payResult.message}
-                </strong>
+              <div className="row-wrap" style={{ justifyContent: 'space-between', width: '100%' }}>
                 <div>
-                  Barrier: <strong>{payResult.barrierOpen ? 'OPEN' : 'CLOSED'}</strong>
-                  {payResult.receiptNo && (
-                    <>
-                      {' '}
-                      • Receipt:{' '}
-                      <Link to={`/receipt/${payResult.receiptNo}`}>
-                        {payResult.receiptNo}
-                      </Link>
-                    </>
-                  )}
+                  <strong>
+                    {payResult.status}: {payResult.message}
+                  </strong>
+                  <div>
+                    Barrier: <strong>{payResult.barrierOpen ? 'OPEN' : 'CLOSED'}</strong>
+                  </div>
                 </div>
+                {payResult.receiptNo && (
+                  <Link
+                    to={`/receipt/${payResult.receiptNo}`}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Open Receipt ({payResult.receiptNo})
+                  </Link>
+                )}
               </div>
             </div>
           )}

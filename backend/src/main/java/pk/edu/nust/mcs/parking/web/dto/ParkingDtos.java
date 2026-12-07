@@ -2,10 +2,13 @@ package pk.edu.nust.mcs.parking.web.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import pk.edu.nust.mcs.parking.application.port.PaymentGateway.PaymentMethod;
+import pk.edu.nust.mcs.parking.application.port.PaymentGateway.SimulatedOutcome;
 import pk.edu.nust.mcs.parking.domain.session.SessionStatus;
 import pk.edu.nust.mcs.parking.domain.tariff.TariffType;
 
@@ -81,5 +84,32 @@ public final class ParkingDtos {
 
             @Size(max = 255, message = "reason must be at most 255 characters")
             String reason) {
+    }
+
+    public record CreateBookingRequest(
+            @NotNull(message = "slotId is required")
+            @Positive(message = "slotId must be positive")
+            Long slotId,
+
+            @NotBlank(message = "plate is required")
+            @Size(max = 32, message = "plate must be at most 32 characters")
+            String plate,
+
+            @NotNull(message = "startAt is required")
+            Instant startAt,
+
+            @NotNull(message = "endAt is required")
+            Instant endAt) {
+    }
+
+    public record PaymentRequest(
+            @NotNull(message = "method is required")
+            PaymentMethod method,
+
+            SimulatedOutcome outcome,
+
+            @NotBlank(message = "idempotencyKey is required")
+            @Size(max = 120, message = "idempotencyKey must be at most 120 characters")
+            String idempotencyKey) {
     }
 }

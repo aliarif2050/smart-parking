@@ -1,5 +1,8 @@
 import type {
   AlertItem,
+  BookingDto,
+  CreateBookingRequest,
+  DriverSessionDto,
   EventExplanation,
   GateEntryResponse,
   GateExitResponse,
@@ -14,6 +17,7 @@ import type {
   PaymentOutcome,
   PaymentResponse,
   ProblemDetail,
+  ReceiptDto,
   RelocateResponse,
   UserResponse,
 } from '../types/api';
@@ -311,4 +315,26 @@ export const paymentsApi = {
       method: 'POST',
       body: payload,
     }),
+};
+
+export const bookingsApi = {
+  create: (payload: CreateBookingRequest) =>
+    apiRequest<BookingDto>('/api/bookings', {
+      method: 'POST',
+      body: payload,
+    }),
+  mine: () => apiRequest<BookingDto[]>('/api/bookings/mine'),
+  cancel: (bookingId: number) =>
+    apiRequest<void>(`/api/bookings/${bookingId}`, {
+      method: 'DELETE',
+    }),
+};
+
+export const sessionsApi = {
+  mine: () => apiRequest<DriverSessionDto[]>('/api/sessions/mine'),
+};
+
+export const receiptsApi = {
+  get: (receiptNo: string) =>
+    apiRequest<ReceiptDto>(`/api/receipts/${encodeURIComponent(receiptNo)}`),
 };

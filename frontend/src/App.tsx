@@ -2,12 +2,16 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AppProvider } from './context/AppContext';
 import { AdminAlertsPage } from './pages/AdminAlertsPage';
+import { BookSlotPage } from './pages/BookSlotPage';
 import { EntranceDisplayPage } from './pages/EntranceDisplayPage';
 import { GuardWorkQueuePage } from './pages/GuardWorkQueuePage';
 import { LiveMonitorPage } from './pages/LiveMonitorPage';
 import { LoginPage } from './pages/LoginPage';
 import { LotsOverviewPage } from './pages/LotsOverviewPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
+import { MySessionsPage } from './pages/MySessionsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ReceiptPage } from './pages/ReceiptPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 export function AppRoutes() {
@@ -21,47 +25,11 @@ export function AppRoutes() {
         <Route path="/guard" element={<GuardWorkQueuePage />} />
         <Route path="/monitor/:lotId" element={<LiveMonitorPage />} />
 
-        {/* M4 Driver placeholders */}
-        <Route
-          path="/book/:lotId"
-          element={
-            <PlaceholderPage
-              title="Advance Slot Booking"
-              milestone="Milestone M4"
-              description="Driver advance booking with half-open [start, end) time windows and pessimistic slot locking arrives in Milestone M4."
-            />
-          }
-        />
-        <Route
-          path="/my/bookings"
-          element={
-            <PlaceholderPage
-              title="My Bookings"
-              milestone="Milestone M4"
-              description="Driver booking history and cancellation controls arrive in Milestone M4."
-            />
-          }
-        />
-        <Route
-          path="/my/sessions"
-          element={
-            <PlaceholderPage
-              title="My Sessions & Payments"
-              milestone="Milestone M4"
-              description="Driver active stays, simulated payment checkout, and receipt links arrive in Milestone M4."
-            />
-          }
-        />
-        <Route
-          path="/receipt/:no"
-          element={
-            <PlaceholderPage
-              title="Printable Parking Receipt"
-              milestone="Milestone M4"
-              description="Detailed fee breakdown and printable parking receipt view arrive in Milestone M4."
-            />
-          }
-        />
+        {/* M4 Driver F3 & F4 screens */}
+        <Route path="/book/:lotId" element={<BookSlotPage />} />
+        <Route path="/my/bookings" element={<MyBookingsPage />} />
+        <Route path="/my/sessions" element={<MySessionsPage />} />
+        <Route path="/receipt/:no" element={<ReceiptPage />} />
 
         {/* M5 / M6b Admin placeholders */}
         <Route

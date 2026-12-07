@@ -306,6 +306,62 @@ export interface PaymentResponse {
   message: string;
 }
 
+export interface BookingDto {
+  id: number;
+  userId: number;
+  lotId: number;
+  lotName: string;
+  slotId: number;
+  slotLabel: string;
+  plate: string;
+  startAt: string;
+  endAt: string;
+  status: BookingStatus;
+  createdAt: string;
+}
+
+export interface CreateBookingRequest {
+  slotId: number;
+  plate: string;
+  startAt: string;
+  endAt: string;
+}
+
+export interface DriverSessionDto {
+  id: number;
+  lotId: number;
+  lotName: string;
+  plate: string | null;
+  ticketCode: string;
+  assignedSlotLabel: string;
+  actualSlotLabel: string | null;
+  entryAt: string;
+  parkedAt: string | null;
+  exitAt: string | null;
+  status: SessionStatus;
+  feePaisa: number | null;
+  tariffType: TariffType | null;
+  receiptNo: string | null;
+}
+
+export interface ReceiptDto {
+  receiptNo: string;
+  issuedAt: string;
+  paymentId: number;
+  sessionId: number;
+  plate: string | null;
+  ticketCode: string;
+  lotName: string;
+  slotLabel: string;
+  entryAt: string;
+  exitAt: string;
+  durationMinutes: number;
+  tariffType: TariffType;
+  amountPaisa: number;
+  method: PaymentMethod;
+  gatewayRef: string | null;
+}
+
 export interface SlotTopicChange {
   slotId: number;
   label: string;

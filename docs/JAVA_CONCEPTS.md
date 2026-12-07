@@ -9,7 +9,7 @@ Regenerate from `backend/`:
 java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 ```
 
-**Required §6.2 tags covered:** 30 / 30 (**Total indexed occurrences:** 210)
+**Required §6.2 tags covered:** 30 / 30 (**Total indexed occurrences:** 212)
 
 ## Concept Tag Summary (§6.2)
 
@@ -31,7 +31,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `REUSE` | 9 | COVERED |
 | `GENERICS` | 3 | COVERED |
 | `INHERIT` | 1 | COVERED |
-| `POLY` | 7 | COVERED |
+| `POLY` | 8 | COVERED |
 | `OVERLOAD` | 13 | COVERED |
 | `SEALED` | 10 | COVERED |
 | `ENUM` | 8 | COVERED |
@@ -42,7 +42,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `TRY-RES` | 4 | COVERED |
 | `OPTIONAL` | 5 | COVERED |
 | `STREAMS` | 9 | COVERED |
-| `CONCURRENCY` | 4 | COVERED |
+| `CONCURRENCY` | 5 | COVERED |
 | `ANNOTATION` | 2 | COVERED |
 | `SPEC` | 25 | COVERED |
 
@@ -101,6 +101,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `COMPARE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/slot/NearestSlotAllocator.java` | 63 | deterministic tie-breaking by distanceRank then slotId |
 | `COMPARE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/PlateVoter.java` | 64 | sort highest total confidence first |
 | `COMPARE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleMatcher.java` | 81 | highest score first, lowest sessionId breaks ties deterministically |
+| `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/BookingService.java` | 77 | slot row lock prevents concurrent overlapping bookings on the same slot |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/SlotService.java` | 130 | serialized by database PESSIMISTIC_WRITE lock to prevent double allocation (TC-10) |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/event/EventLog.java` | 20 | monitor lock serializes concurrent appends and reads |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/occupancy/OccupancyDebouncer.java` | 91 | synchronized access keeps per-slot streak and state transitions atomic |
@@ -167,6 +168,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleMatcher.java` | 66 | cosine implementation dispatched through VehicleMatcher |
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/HttpPlateRecognizer.java` | 67 | HTTP adapter interchangeable with SimulatedPlateRecognizer behind PlateRecognizer port |
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/SimulatedPlateRecognizer.java` | 42 | simulated strategy selected via Spring configuration without changing EntryService/ExitService |
+| `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/payment/SimulatedPaymentGateway.java` | 18 | interchangeable payment gateway adapter behind PaymentGateway port |
 | `PRECOND` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/auth/AuthService.java` | 37 | public registration input validated before persistence |
 | `PRECOND` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/CsvFormulaSanitizer.java` | 37 | reject null cell list |
 | `PRECOND` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/HeatmapBuilder.java` | 28 | reject negative slot counts or missing timestamps |

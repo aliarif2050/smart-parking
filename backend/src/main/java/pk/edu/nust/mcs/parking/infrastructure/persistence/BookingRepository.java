@@ -53,4 +53,36 @@ public interface BookingRepository extends JpaRepository<BookingEntity, Long> {
             @Param("lotId") Long lotId,
             @Param("startAt") Instant startAt,
             @Param("endAt") Instant endAt);
+
+    @Query("""
+            SELECT COUNT(b) > 0 FROM BookingEntity b
+            WHERE b.slot.id = :slotId
+              AND b.status IN (
+                  pk.edu.nust.mcs.parking.domain.booking.BookingStatus.CONFIRMED,
+                  pk.edu.nust.mcs.parking.domain.booking.BookingStatus.CHECKED_IN
+              )
+              AND b.startAt < :endAt
+              AND b.endAt > :startAt
+            """)
+    boolean existsOverlappingBooking(
+            @Param("slotId") Long slotId,
+            @Param("startAt") Instant startAt,
+            @Param("endAt") Instant endAt);
+
+    @Query("""
+            SELECT b FROM BookingEntity b
+            JOIN FETCH b.slot s
+            JOIN FETCH s.section sec
+            WHERE b.userId = :userId
+            ORDER BY b.startAt DESC, b.id DESC
+            """)
+    List<BookingEntity> findByUserIdWithSlotOrderByStartAtDesc(@Param("userId") Long userId);
+
+    @Query("""
+            SELECT b FROM BookingEntity b
+            JOIN FETCH b.slot s
+            WHERE b.status = pk.edu.nust.mcs.parking.domain.booking.BookingStatus.CONFIRMED
+              AND b.startAt <= :cutoff
+            """)
+    List<BookingEntity> findExpiredConfirmedBookings(@Param("cutoff") Instant cutoff);
 }

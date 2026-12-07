@@ -32,4 +32,11 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSessionEn
 
     boolean existsByLotIdAndAssignedSlotIdAndStatusAndParkedAtIsNullAndIdNot(
             Long lotId, Long assignedSlotId, SessionStatus status, Long excludeSessionId);
+
+    List<ParkingSessionEntity> findByBookingIdInOrPlateInOrderByEntryAtDescIdDesc(
+            Collection<Long> bookingIds, Collection<String> plates);
+
+    List<ParkingSessionEntity> findByBookingIdInOrderByEntryAtDescIdDesc(Collection<Long> bookingIds);
+
+    List<ParkingSessionEntity> findByPlateInOrderByEntryAtDescIdDesc(Collection<String> plates);
 }

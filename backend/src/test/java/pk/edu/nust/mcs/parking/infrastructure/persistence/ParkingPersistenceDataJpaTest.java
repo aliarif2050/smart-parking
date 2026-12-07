@@ -48,6 +48,15 @@ class ParkingPersistenceDataJpaTest {
     private DecisionEventRepository decisionEvents;
 
     @Autowired
+    private PaymentRepository payments;
+
+    @Autowired
+    private ReceiptRepository receipts;
+
+    @Autowired
+    private VehicleRepository vehicles;
+
+    @Autowired
     private UserRepository users;
 
     @Test
@@ -122,5 +131,21 @@ class ParkingPersistenceDataJpaTest {
                 "PlateVoter", "{\"rawReads\":[]}", start
         ));
         assertThat(decisionEvents.findById(event.getId())).isPresent();
+
+        assertThat(bookings.existsOverlappingBooking(slot7.getId(), start, end)).isTrue();
+        assertThat(bookings.existsOverlappingBooking(slot7.getId(), end, end.plusSeconds(3600))).isFalse();
+        assertThat(bookings.findByUserIdWithSlotOrderByStartAtDesc(driver.getId())).hasSize(1);
+        assertThat(bookings.findExpiredConfirmedBookings(start)).hasSize(1);
+
+        vehicles.save(new VehicleEntity(driver.getId(), "ABC123", "CAR"));
+        assertThat(vehicles.findByUserId(driver.getId())).hasSize(1);
+
+        PaymentEntity pay = payments.save(new PaymentEntity(
+                session.getId(), 13000L, "CARD_SIM", "SUCCEEDED", "SIM-GW-1", "idem-jpa-1", end
+        ));
+        assertThat(payments.findByIdempotencyKey("idem-jpa-1")).isPresent();
+
+        receipts.save(new ReceiptEntity(pay.getId(), "RCP-JPA-001", end));
+        assertThat(receipts.findByReceiptNo("RCP-JPA-001")).isPresent();
     }
 }

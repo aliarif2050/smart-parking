@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Receipt - Java UI</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 620px; color: #111827; font-size: 16px; padding: 0 1rem; }
+        .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1.5rem; }
+        dl { display: grid; grid-template-columns: 180px 1fr; gap: 0.5rem 1rem; }
+        dt { font-weight: 600; color: #4b5563; }
+        dd { margin: 0; }
+        .actions { margin-top: 1.25rem; display: flex; gap: 1rem; }
+        button { padding: 0.5rem 1rem; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+        @media print { .actions { display: none; } }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Official Parking Receipt</h1>
+    <dl>
+        <dt>Receipt No</dt><dd th:text="${receipt.receiptNo}">RCP</dd>
+        <dt>Plate</dt><dd th:text="${receipt.plate != null ? receipt.plate : receipt.ticketCode}">ABC123</dd>
+        <dt>Ticket Code</dt><dd th:text="${receipt.ticketCode}">TKT</dd>
+        <dt>Lot &amp; Slot</dt><dd th:text="${receipt.lotName + ' — ' + receipt.slotLabel}">Saddar</dd>
+        <dt>Entry (UTC)</dt><dd th:text="${receipt.entryAt}">Entry</dd>
+        <dt>Exit (UTC)</dt><dd th:text="${receipt.exitAt}">Exit</dd>
+        <dt>Duration</dt><dd th:text="${receipt.durationMinutes + ' min'}">120 min</dd>
+        <dt>Tariff</dt><dd th:text="${receipt.tariffType}">PEAK</dd>
+        <dt>Amount Paid</dt><dd><strong th:text="${'Rs ' + (receipt.amountPaisa / 100) + '.' + #numbers.formatInteger(receipt.amountPaisa % 100, 2)}">Rs 130.00</strong></dd>
+        <dt>Method</dt><dd th:text="${receipt.method}">CARD_SIM</dd>
+        <dt>Gateway Ref</dt><dd th:text="${receipt.gatewayRef}">SIM-GW</dd>
+    </dl>
+    <div class="actions">
+        <button type="button" onclick="window.print()">Print Receipt</button>
+        <a th:href="@{/classic}">Back to Java UI</a>
+    </div>
+</div>
+</body>
+</html>

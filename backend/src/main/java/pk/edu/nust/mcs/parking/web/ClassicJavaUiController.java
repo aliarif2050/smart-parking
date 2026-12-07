@@ -1,6 +1,8 @@
 package pk.edu.nust.mcs.parking.web;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -12,6 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pk.edu.nust.mcs.parking.application.AlertService;
+import pk.edu.nust.mcs.parking.application.BillingService;
+import pk.edu.nust.mcs.parking.application.BillingService.PaymentView;
+import pk.edu.nust.mcs.parking.application.BookingService;
 import pk.edu.nust.mcs.parking.application.EntryService;
 import pk.edu.nust.mcs.parking.application.EntryService.EntryCameraOutcome;
 import pk.edu.nust.mcs.parking.application.EntryService.EntryManualOutcome;
@@ -26,6 +31,8 @@ import pk.edu.nust.mcs.parking.application.SlotService;
 import pk.edu.nust.mcs.parking.application.SlotService.ObservationOutcome;
 import pk.edu.nust.mcs.parking.application.SlotService.RelocateOutcome;
 import pk.edu.nust.mcs.parking.application.port.CapturedFrame;
+import pk.edu.nust.mcs.parking.application.port.PaymentGateway.PaymentMethod;
+import pk.edu.nust.mcs.parking.application.port.PaymentGateway.SimulatedOutcome;
 import pk.edu.nust.mcs.parking.domain.error.ParkingException;
 import pk.edu.nust.mcs.parking.domain.error.PlateRecognitionException;
 import pk.edu.nust.mcs.parking.domain.plate.PlateNumber;
@@ -51,6 +58,8 @@ public class ClassicJavaUiController {
     private final SlotService slotService;
     private final AlertService alertService;
     private final ExplanationService explanationService;
+    private final BookingService bookingService;
+    private final BillingService billingService;
     private final ParkingSessionRepository sessionRepository;
     private final SlotRepository slotRepository;
 
@@ -61,6 +70,8 @@ public class ClassicJavaUiController {
             SlotService slotService,
             AlertService alertService,
             ExplanationService explanationService,
+            BookingService bookingService,
+            BillingService billingService,
             ParkingSessionRepository sessionRepository,
             SlotRepository slotRepository) {
         this.lotQueryService = lotQueryService;
@@ -69,6 +80,8 @@ public class ClassicJavaUiController {
         this.slotService = slotService;
         this.alertService = alertService;
         this.explanationService = explanationService;
+        this.bookingService = bookingService;
+        this.billingService = billingService;
         this.sessionRepository = sessionRepository;
         this.slotRepository = slotRepository;
     }
@@ -312,6 +325,104 @@ public class ClassicJavaUiController {
         model.addAttribute("ticketCode", ticketCode);
         model.addAttribute("message", message);
         return "classic-display";
+    }
+
+    @GetMapping("/book")
+    public String book(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(defaultValue = "1") long lotId,
+            Model model) {
+        requireDriver(principal);
+        model.addAttribute("user", principal);
+        model.addAttribute("lots", lotQueryService.listLots());
+        model.addAttribute("lotId", lotId);
+        model.addAttribute("availability", lotQueryService.getAvailability(lotId, null, null));
+        model.addAttribute("bookings", bookingService.getMyBookings(principal.getId()));
+        model.addAttribute("sessions", billingService.getMySessions(principal.getId()));
+        return "classic-book";
+    }
+
+    @PostMapping("/book")
+    public String createClassicBooking(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam long lotId,
+            @RequestParam long slotId,
+            @RequestParam String plate,
+            @RequestParam Instant startAt,
+            @RequestParam Instant endAt,
+            RedirectAttributes redirect) {
+        requireDriver(principal);
+        try {
+            var created = bookingService.createBooking(principal.getId(), slotId, plate, startAt, endAt);
+            redirect.addFlashAttribute("statusMessage",
+                    "Booking #" + created.id() + " confirmed for " + created.slotLabel()
+                            + " (" + created.plate() + ")");
+        } catch (ParkingException | IllegalArgumentException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/classic/book?lotId=" + lotId;
+    }
+
+    @PostMapping("/bookings/{id}/cancel")
+    public String cancelClassicBooking(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long id,
+            @RequestParam(defaultValue = "1") long lotId,
+            RedirectAttributes redirect) {
+        requireDriver(principal);
+        try {
+            bookingService.cancelBooking(principal.getId(), id);
+            redirect.addFlashAttribute("statusMessage", "Cancelled booking #" + id);
+        } catch (ParkingException | IllegalArgumentException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/classic/book?lotId=" + lotId;
+    }
+
+    @PostMapping("/sessions/{id}/pay")
+    public String payClassicSession(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long id,
+            @RequestParam(defaultValue = "1") long lotId,
+            @RequestParam(defaultValue = "CARD_SIM") PaymentMethod method,
+            @RequestParam(defaultValue = "APPROVE") SimulatedOutcome outcome,
+            RedirectAttributes redirect) {
+        if (principal == null || (principal.getRole() != Role.DRIVER && principal.getRole() != Role.GUARD)) {
+            throw new AccessDeniedException("Driver or Guard role required");
+        }
+        try {
+            PaymentView res = billingService.processPayment(
+                    id, principal, method, outcome, UUID.randomUUID().toString()
+            );
+            if ("SUCCEEDED".equals(res.status()) && res.receiptNo() != null) {
+                return "redirect:/classic/receipts/" + res.receiptNo();
+            }
+            redirect.addFlashAttribute("errorMessage", res.message());
+        } catch (ParkingException | IllegalArgumentException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return principal.getRole() == Role.GUARD
+                ? "redirect:/classic/guard?lotId=" + lotId
+                : "redirect:/classic/book?lotId=" + lotId;
+    }
+
+    @GetMapping("/receipts/{no}")
+    public String classicReceipt(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String no,
+            Model model) {
+        if (principal == null || (principal.getRole() != Role.DRIVER && principal.getRole() != Role.GUARD)) {
+            throw new AccessDeniedException("Driver or Guard role required");
+        }
+        model.addAttribute("user", principal);
+        model.addAttribute("receipt", billingService.getReceipt(no, principal));
+        return "classic-receipt";
+    }
+
+    private static void requireDriver(UserPrincipal principal) {
+        if (principal == null || principal.getRole() != Role.DRIVER) {
+            throw new AccessDeniedException("Driver role required");
+        }
     }
 
     private static void requireGuard(UserPrincipal principal) {

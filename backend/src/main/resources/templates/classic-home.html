@@ -28,6 +28,7 @@
 <div th:if="${user != null}">
     <p>Signed in as <strong th:text="${user.fullName}">User</strong> (<span th:text="${user.role}">ROLE</span>)</p>
     <div class="nav">
+        <a class="btn" th:if="${user.role.name() == 'DRIVER'}" th:href="@{/classic/book}">Book Slot &amp; Payments</a>
         <a class="btn" th:if="${user.role.name() == 'GUARD'}" th:href="@{/classic/guard}">Guard Gate Console</a>
         <a class="btn" th:if="${user.role.name() == 'GUARD' or user.role.name() == 'ADMIN'}" th:href="@{/classic/monitor}">Live Monitor</a>
         <a class="btn" th:if="${user.role.name() == 'GUARD' or user.role.name() == 'ADMIN'}" th:href="@{/classic/display}">Entrance Display</a>

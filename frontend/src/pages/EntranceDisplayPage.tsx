@@ -91,6 +91,7 @@ export function EntranceDisplayPage() {
 
   const isBarrierOpen =
     display?.status === 'ASSIGNED' ||
+    display?.status === 'EXIT_OPEN' ||
     display?.status === 'BARRIER_OPEN' ||
     display?.status === 'CLOSED';
 

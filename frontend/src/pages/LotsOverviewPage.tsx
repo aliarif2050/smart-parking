@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   AlertCircle,
   CalendarClock,
@@ -31,12 +33,18 @@ function describeTariff(tariff: TariffSummary | null): string {
 
 export function LotsOverviewPage() {
   const { user, lots, lotsLoading, lotsError, refreshLots } = useApp();
+  const navigate = useNavigate();
+
   const [selectedAvailabilityLotId, setSelectedAvailabilityLotId] = useState<number | null>(
     null
   );
   const [availability, setAvailability] = useState<LotAvailabilityResponse | null>(null);
   const [availLoading, setAvailLoading] = useState(false);
   const [availError, setAvailError] = useState<string | null>(null);
+
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -45,7 +53,7 @@ export function LotsOverviewPage() {
     return () => window.clearInterval(interval);
   }, [refreshLots]);
 
-  const loadAvailability = async (lotId: number) => {
+  const loadAvailability = useCallback(async (lotId: number) => {
     setSelectedAvailabilityLotId(lotId);
     setAvailLoading(true);
     setAvailError(null);
@@ -60,7 +68,119 @@ export function LotsOverviewPage() {
     } finally {
       setAvailLoading(false);
     }
-  };
+  }, []);
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container || mapInstanceRef.current) return;
+
+    try {
+      const map = L.map(container, {
+        center: [33.66, 73.055],
+        zoom: 12,
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+      }).addTo(map);
+
+      markersLayerRef.current = L.layerGroup().addTo(map);
+      mapInstanceRef.current = map;
+    } catch {
+      // Headless/jsdom test environments without full layout engine
+    }
+
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        markersLayerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Sync lot markers & popup actions whenever lots update
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const layer = markersLayerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+    if (lots.length === 0) return;
+
+    const bounds: L.LatLngTuple[] = [];
+    for (const lot of lots) {
+      const pos: L.LatLngTuple = [lot.latitude, lot.longitude];
+      bounds.push(pos);
+
+      const pill = document.createElement('span');
+      pill.className = `leaflet-lot-pill${
+        lot.freeSlots === 0 ? ' leaflet-lot-pill-full' : ''
+      }`;
+      pill.textContent = `${lot.name}: ${lot.freeSlots} free`;
+
+      const icon = L.divIcon({
+        className: 'leaflet-lot-marker',
+        html: pill.outerHTML,
+        iconSize: [140, 32],
+        iconAnchor: [70, 16],
+      });
+
+      const popupEl = document.createElement('div');
+      popupEl.style.minWidth = '200px';
+
+      const title = document.createElement('strong');
+      title.textContent = lot.name;
+      popupEl.appendChild(title);
+
+      const addr = document.createElement('div');
+      addr.style.fontSize = '13px';
+      addr.style.margin = '4px 0';
+      addr.textContent = lot.address;
+      popupEl.appendChild(addr);
+
+      const counts = document.createElement('div');
+      counts.style.fontSize = '13px';
+      counts.style.marginBottom = '8px';
+      counts.textContent = `Free: ${lot.freeSlots} / ${lot.totalSlots} • ${describeTariff(lot.tariff)}`;
+      popupEl.appendChild(counts);
+
+      const actions = document.createElement('div');
+      actions.style.display = 'flex';
+      actions.style.gap = '8px';
+
+      const bookBtn = document.createElement('button');
+      bookBtn.type = 'button';
+      bookBtn.className = 'btn btn-primary btn-sm';
+      bookBtn.textContent = 'Book Slot';
+      bookBtn.onclick = () => navigate(`/book/${lot.id}`);
+      actions.appendChild(bookBtn);
+
+      const inspectBtn = document.createElement('button');
+      inspectBtn.type = 'button';
+      inspectBtn.className = 'btn btn-secondary btn-sm';
+      inspectBtn.textContent = 'Slots';
+      inspectBtn.onclick = () => void loadAvailability(lot.id);
+      actions.appendChild(inspectBtn);
+
+      popupEl.appendChild(actions);
+
+      L.marker(pos, { icon }).bindPopup(popupEl).addTo(layer);
+    }
+
+    try {
+      if (bounds.length === 1) {
+        map.setView(bounds[0], 14);
+      } else {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+      }
+    } catch {
+      // ignore if container has zero size in test environment
+    }
+  }, [lots, loadAvailability, navigate]);
 
   const totalFree = lots.reduce((acc, l) => acc + l.freeSlots, 0);
   const totalSlots = lots.reduce((acc, l) => acc + l.totalSlots, 0);
@@ -125,6 +245,16 @@ export function LotsOverviewPage() {
           </div>
         </div>
       </div>
+
+      <section className="card stack-2" aria-label="Interactive city parking map">
+        <div className="card-header" style={{ marginBottom: 0 }}>
+          <h2 className="card-title">City Map</h2>
+          <span className="field-hint">
+            Map data &copy; OpenStreetMap contributors • Click any marker to book
+          </span>
+        </div>
+        <div ref={mapContainerRef} className="lot-map-container" />
+      </section>
 
       {lotsLoading && lots.length === 0 ? (
         <div className="card">Loading parking lots...</div>
@@ -248,19 +378,6 @@ export function LotsOverviewPage() {
           )}
         </section>
       )}
-
-      <section className="card" aria-label="Map integration container">
-        <div className="card-header" style={{ marginBottom: '8px' }}>
-          <h2 className="card-title" style={{ fontSize: '18px' }}>
-            City Map View (Leaflet Ready for M4)
-          </h2>
-          <span className="pill pill-ws-disconnected">Offline-safe list active</span>
-        </div>
-        <p className="field-hint" style={{ margin: 0 }}>
-          Leaflet dependencies are installed; interactive map pins with OpenStreetMap
-          attribution mount here in Milestone M4 alongside advance booking filters.
-        </p>
-      </section>
     </div>
   );
 }

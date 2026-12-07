@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pk.edu.nust.mcs.parking.domain.booking.TimeWindow;
 import pk.edu.nust.mcs.parking.domain.error.ResourceNotFoundException;
 import pk.edu.nust.mcs.parking.domain.plate.PlateFormat;
 import pk.edu.nust.mcs.parking.domain.session.SessionStatus;
@@ -202,10 +203,8 @@ public class LotQueryService {
         }
         Set<Long> bookedSlotIds = new HashSet<>();
         if (startAt != null) {
-            if (!startAt.isBefore(endAt)) {
-                throw new IllegalArgumentException("startAt must be strictly before endAt");
-            }
-            bookedSlotIds.addAll(bookings.findBookedSlotIdsOverlapping(lotId, startAt, endAt));
+            TimeWindow window = new TimeWindow(startAt, endAt);
+            bookedSlotIds.addAll(bookings.findBookedSlotIdsOverlapping(lotId, window.start(), window.end()));
         }
 
         List<SlotEntity> lotSlots = slots.findWithSectionByLotId(lotId);
