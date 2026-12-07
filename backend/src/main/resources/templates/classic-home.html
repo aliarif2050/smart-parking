@@ -5,23 +5,58 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Parking - Java UI</title>
     <style>
-        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 720px; color: #111827; font-size: 16px; }
-        .bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.75rem; }
-        button { padding: 0.5rem 1rem; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; }
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 960px; color: #111827; font-size: 16px; line-height: 1.5; padding: 0 1rem; }
+        .bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.75rem; margin-bottom: 1.25rem; }
+        .nav { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
+        .btn, button { display: inline-block; padding: 0.5rem 1rem; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; text-decoration: none; }
+        .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; background: #e5e7eb; font-size: 13px; font-weight: 600; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { border: 1px solid #e5e7eb; padding: 0.6rem; text-align: left; }
+        th { background: #f9fafb; }
     </style>
 </head>
 <body>
 <div class="bar">
-    <h1>Smart City Parking (Java UI)</h1>
+    <div>
+        <h1>Smart City Parking (Java UI)</h1>
+        <span class="badge">SIMULATED MODE</span>
+    </div>
     <form th:if="${user != null}" method="post" th:action="@{/classic/logout}">
         <button type="submit">Sign Out</button>
     </form>
 </div>
 <div th:if="${user != null}">
     <p>Signed in as <strong th:text="${user.fullName}">User</strong> (<span th:text="${user.role}">ROLE</span>)</p>
+    <div class="nav">
+        <a class="btn" th:if="${user.role.name() == 'GUARD'}" th:href="@{/classic/guard}">Guard Gate Console</a>
+        <a class="btn" th:if="${user.role.name() == 'GUARD' or user.role.name() == 'ADMIN'}" th:href="@{/classic/monitor}">Live Monitor</a>
+        <a class="btn" th:if="${user.role.name() == 'GUARD' or user.role.name() == 'ADMIN'}" th:href="@{/classic/display}">Entrance Display</a>
+        <a class="btn" th:href="@{/}">React Web UI</a>
+    </div>
 </div>
 <div th:if="${user == null}">
     <p>Not signed in. <a th:href="@{/classic/login}">Sign in</a></p>
 </div>
+<h2>Parking Lots Overview</h2>
+<table>
+    <thead>
+    <tr>
+        <th>Lot</th>
+        <th>Address</th>
+        <th>Format</th>
+        <th>Free / Total</th>
+        <th>Tariff</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="lot : ${lots}">
+        <td th:text="${lot.name}">Lot</td>
+        <td th:text="${lot.address}">Address</td>
+        <td th:text="${lot.plateFormat}">PAKISTAN</td>
+        <td><strong th:text="${lot.freeSlots}">0</strong> / <span th:text="${lot.totalSlots}">0</span></td>
+        <td th:text="${lot.tariff != null ? lot.tariff.type : '-'}">HOURLY</td>
+    </tr>
+    </tbody>
+</table>
 </body>
 </html>

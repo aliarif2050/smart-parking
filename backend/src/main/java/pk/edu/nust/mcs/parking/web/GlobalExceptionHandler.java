@@ -5,16 +5,24 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import pk.edu.nust.mcs.parking.domain.error.DuplicateResourceException;
+import pk.edu.nust.mcs.parking.domain.error.IllegalTransitionException;
+import pk.edu.nust.mcs.parking.domain.error.LotFullException;
+import pk.edu.nust.mcs.parking.domain.error.PlateRecognitionException;
 import pk.edu.nust.mcs.parking.domain.error.ResourceNotFoundException;
+import pk.edu.nust.mcs.parking.domain.error.SlotConflictException;
 
 /**
  * Translates exceptions on REST endpoints into RFC 9457 {@link ProblemDetail} payloads
@@ -38,17 +46,34 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    public ProblemDetail handleBadRequest(Exception ex) {
+        String detail = ex instanceof IllegalArgumentException
+                ? ex.getMessage()
+                : "Malformed or invalid request parameter";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problem.setTitle("Bad Request");
         problem.setType(URI.create("urn:smart-parking:problem:bad-request"));
         return problem;
     }
 
-    @ExceptionHandler(DuplicateResourceException.class)
-    public ProblemDetail handleConflict(DuplicateResourceException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    @ExceptionHandler({
+            DuplicateResourceException.class,
+            LotFullException.class,
+            SlotConflictException.class,
+            IllegalTransitionException.class,
+            OptimisticLockingFailureException.class
+    })
+    public ProblemDetail handleConflict(RuntimeException ex) {
+        String detail = ex instanceof OptimisticLockingFailureException
+                ? "Concurrent modification conflict; please retry"
+                : ex.getMessage();
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
         problem.setTitle("Conflict");
         problem.setType(URI.create("urn:smart-parking:problem:conflict"));
         return problem;
@@ -59,6 +84,14 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         problem.setTitle("Not Found");
         problem.setType(URI.create("urn:smart-parking:problem:not-found"));
+        return problem;
+    }
+
+    @ExceptionHandler(PlateRecognitionException.class)
+    public ProblemDetail handleRecognizerUnavailable(PlateRecognitionException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        problem.setTitle("Service Unavailable");
+        problem.setType(URI.create("urn:smart-parking:problem:service-unavailable"));
         return problem;
     }
 

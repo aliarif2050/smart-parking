@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrance Guidance Display - Java UI</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2rem; }
+        .slot-banner { font-size: 96px; font-weight: 800; letter-spacing: 2px; color: #60a5fa; margin: 1rem 0; }
+        .plate { font-size: 40px; font-weight: 700; padding: 0.4rem 1.2rem; border: 2px solid #94a3b8; border-radius: 10px; display: inline-block; }
+        .msg { font-size: 28px; margin-top: 1.5rem; color: #cbd5e1; }
+        .meta { position: fixed; top: 1rem; right: 1rem; font-size: 14px; color: #94a3b8; }
+        a { color: #93c5fd; }
+    </style>
+</head>
+<body>
+<div class="meta">
+    <span th:text="${lot.name}">Lot</span> (Gate <span th:text="${gateId}">1</span>) |
+    <a th:href="@{/classic}">Java UI Home</a>
+</div>
+<div class="plate" th:text="${maskedPlate}">A**-123</div>
+<div class="slot-banner" th:text="${slotLabel}">S1 - Slot 07</div>
+<div class="msg" th:text="${message}">Proceed to S1 - Slot 07</div>
+<p th:if="${ticketCode != ''}" th:text="${'Ticket: ' + ticketCode}" style="color: #94a3b8; margin-top: 1rem;"></p>
+</body>
+</html>

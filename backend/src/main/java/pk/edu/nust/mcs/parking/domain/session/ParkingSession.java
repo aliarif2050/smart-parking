@@ -122,6 +122,44 @@ public class ParkingSession {
     }
 
     /**
+     * requires: lotId &gt; 0, ticketCode non-blank, assignedSlotId &gt; 0, entryAt and status non-null, source non-blank
+     * effects:  reconstitutes a persisted {@link ParkingSession} from storage and enforces its rep invariant
+     */
+    // SC:SPEC - explicit reconstitution factory preserving private constructor invariants
+    public static ParkingSession reconstitute(
+            Long id,
+            long lotId,
+            PlateNumber plate,
+            String ticketCode,
+            long assignedSlotId,
+            Long actualSlotId,
+            Long bookingId,
+            Instant entryAt,
+            Instant parkedAt,
+            Instant exitAt,
+            SessionStatus status,
+            Money fee,
+            String source,
+            long version) {
+        return new ParkingSession(
+                id,
+                lotId,
+                plate,
+                ticketCode,
+                assignedSlotId,
+                actualSlotId,
+                bookingId,
+                entryAt,
+                parkedAt,
+                exitAt,
+                status,
+                fee,
+                source,
+                version
+        );
+    }
+
+    /**
      * requires: none
      * effects:  asserts the representation invariant under {@code -ea}
      */

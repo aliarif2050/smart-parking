@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Monitor - Java UI</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 1.5rem auto; max-width: 1180px; color: #111827; font-size: 16px; padding: 0 1rem; }
+        .bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+        .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.5rem; margin: 1rem 0; }
+        .slot { border: 1px solid #d1d5db; border-radius: 6px; padding: 0.5rem; font-size: 13px; }
+        .FREE { background: #ecfdf5; border-color: #10b981; }
+        .RESERVED { background: #eff6ff; border-color: #3b82f6; }
+        .OCCUPIED { background: #fef2f2; border-color: #ef4444; }
+        .OUT_OF_SERVICE { background: #f3f4f6; border-color: #6b7280; }
+        .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 14px; }
+        th, td { border: 1px solid #e5e7eb; padding: 0.5rem; text-align: left; }
+    </style>
+</head>
+<body>
+<div class="bar">
+    <h1>Live Monitor: <span th:text="${lotSlots.lotName}">Lot</span> (SIMULATED)</h1>
+    <div>
+        <a th:href="@{/classic}">Home</a> |
+        <a th:if="${user.role.name() == 'GUARD'}" th:href="@{/classic/guard(lotId=${lotId})}">Guard</a> |
+        <a th:href="@{/classic/display(gateId=${lotId})}">Display</a>
+    </div>
+</div>
+
+<p>
+    Free: <strong th:text="${lotSlots.freeCount}">0</strong> |
+    Reserved: <strong th:text="${lotSlots.reservedCount}">0</strong> |
+    Occupied: <strong th:text="${lotSlots.occupiedCount}">0</strong> |
+    Closed: <strong th:text="${lotSlots.outOfServiceCount}">0</strong>
+</p>
+
+<div th:each="sec : ${lotSlots.sections}">
+    <h3 th:text="${'Section ' + sec.code}">Section</h3>
+    <div class="slot-grid">
+        <div th:each="s : ${sec.slots}" th:classappend="${' ' + s.status.name()}" class="slot">
+            <strong th:text="${s.label}">S1-01</strong><br>
+            <span th:text="${s.status}">FREE</span><br>
+            <small th:if="${s.activeSession != null}" th:text="${s.activeSession.plate != null ? s.activeSession.plate : s.activeSession.ticketCode}">ABC123</small>
+        </div>
+    </div>
+</div>
+
+<div class="card" th:if="${selectedExplanation != null}">
+    <h2>Why? (Java Decision Explanation #<span th:text="${selectedExplanation.eventId}">1</span>)</h2>
+    <p><strong th:text="${selectedExplanation.eventType}">EVENT</strong>: <span th:text="${selectedExplanation.summary}">Summary</span></p>
+    <p>Rule applied: <code th:text="${selectedExplanation.ruleApplied}">Rule</code></p>
+</div>
+
+<div class="card">
+    <h2>What Just Happened</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>Time (UTC)</th>
+            <th>Event</th>
+            <th>Summary</th>
+            <th>Inspect</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="ev : ${recentEvents}">
+            <td th:text="${ev.occurredAt}">Time</td>
+            <td th:text="${ev.eventType}">TYPE</td>
+            <td th:text="${ev.summary}">Summary</td>
+            <td><a th:href="@{/classic/monitor(lotId=${lotId}, eventId=${ev.id})}">Why?</a></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>
