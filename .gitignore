@@ -20,6 +20,12 @@ application-local.*
 *.log
 backend/.m2/
 tmp/
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
 
 # Media, video clips, model weights, archives (Section 0 rule 10)
 media/
