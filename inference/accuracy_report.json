@@ -1,0 +1,462 @@
+{
+  "generated_at_utc": "2026-12-07T20:20:39Z",
+  "synthetic": {
+    "source_type": "SYNTHETIC_OFFLINE_SCENARIO",
+    "gate_clips": [
+      {
+        "clip": "entry_01",
+        "kind": "ENTRY",
+        "true_plate": "ABC123",
+        "read_count": 15,
+        "best_single_raw": "ABC-123",
+        "best_single_conf": 0.9998,
+        "best_single_exact": true,
+        "voted_plate": "ABC123",
+        "voted_avg_conf": 0.9996,
+        "voted_exact_accepted": true,
+        "sent_to_guard": false
+      },
+      {
+        "clip": "exit_01",
+        "kind": "EXIT",
+        "true_plate": "ABC123",
+        "read_count": 15,
+        "best_single_raw": "ABC-123",
+        "best_single_conf": 0.9997,
+        "best_single_exact": true,
+        "voted_plate": "ABC123",
+        "voted_avg_conf": 0.9993,
+        "voted_exact_accepted": true,
+        "sent_to_guard": false
+      }
+    ],
+    "lot_clip": {
+      "clip": "lot_01",
+      "true_occupied_slot": "S1-07",
+      "raw_observations": {
+        "S1-02": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "S1-07": [
+          false,
+          false,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "coverages": {
+        "S1-02": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "S1-07": [
+          0.0,
+          0.0,
+          0.734,
+          0.734,
+          0.734,
+          0.734
+        ]
+      },
+      "debounced_states": {
+        "S1-02": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "S1-07": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          true
+        ]
+      },
+      "debounced_slot_accuracy": 1.0,
+      "correct_slot_observations": 12,
+      "total_slot_observations": 12
+    },
+    "reid_similarities": {
+      "entry_01_vs_lot_01": 0.6789,
+      "entry_01_vs_exit_01": 0.9552
+    }
+  },
+  "agh_public": {
+    "source_type": "PUBLIC_AGH_POLAND",
+    "available": true,
+    "clips": [
+      {
+        "clip": "agh_src1",
+        "true_plate": "KMI77EV",
+        "plate_format": "POLAND",
+        "sampled_frames_1fps": 21,
+        "frames_with_reads": 21,
+        "best_single_raw": "KM177EV",
+        "best_single_conf": 0.9968,
+        "best_single_exact": false,
+        "voted_plate": "KM177EV",
+        "voted_avg_conf": 0.9676,
+        "voted_exact_accepted": false,
+        "exit_fuzzy_d1_matched": true,
+        "levenshtein_to_truth": 1,
+        "sent_to_guard": false
+      },
+      {
+        "clip": "agh_src4",
+        "true_plate": "KR154GK",
+        "plate_format": "POLAND",
+        "sampled_frames_1fps": 21,
+        "frames_with_reads": 19,
+        "best_single_raw": "KR154GK",
+        "best_single_conf": 0.997,
+        "best_single_exact": true,
+        "voted_plate": "KR154GK",
+        "voted_avg_conf": 0.9909,
+        "voted_exact_accepted": true,
+        "exit_fuzzy_d1_matched": true,
+        "levenshtein_to_truth": 0,
+        "sent_to_guard": false
+      }
+    ],
+    "reid_cross_frame": {
+      "agh_src1_same_car_shift": 0.6633,
+      "agh_src4_same_car_shift": 0.9666,
+      "agh_src1_vs_agh_src4_diff_car": -0.0061
+    }
+  },
+  "reid_calibration": {
+    "model": "vehicle-reid-0001 (osnet_ain_x1_0_vehicle_reid.onnx)",
+    "trials": [
+      {
+        "trial": "blue_vs_mixed",
+        "kind": "distinct",
+        "expected_session": 101,
+        "ranked_scores": [
+          [
+            101,
+            0.8722
+          ],
+          [
+            102,
+            0.7351
+          ],
+          [
+            103,
+            0.6739
+          ]
+        ],
+        "default_070_010": {
+          "decision": "MATCH",
+          "reason": "clear cosine winner",
+          "session_id": 101,
+          "score": 0.8722,
+          "margin": 0.1371
+        }
+      },
+      {
+        "trial": "red_vs_mixed",
+        "kind": "distinct",
+        "expected_session": 201,
+        "ranked_scores": [
+          [
+            201,
+            0.8558
+          ],
+          [
+            202,
+            0.7573
+          ],
+          [
+            203,
+            0.7281
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "two cars look too alike",
+          "session_id": null,
+          "score": 0.8558,
+          "margin": 0.0985
+        }
+      },
+      {
+        "trial": "dark_vs_mixed",
+        "kind": "distinct",
+        "expected_session": 301,
+        "ranked_scores": [
+          [
+            301,
+            0.8238
+          ],
+          [
+            303,
+            0.8092
+          ],
+          [
+            302,
+            0.7858
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "two cars look too alike",
+          "session_id": null,
+          "score": 0.8238,
+          "margin": 0.0146
+        }
+      },
+      {
+        "trial": "synth_entry_vs_exit",
+        "kind": "distinct",
+        "expected_session": 401,
+        "ranked_scores": [
+          [
+            401,
+            0.963
+          ],
+          [
+            402,
+            0.6653
+          ]
+        ],
+        "default_070_010": {
+          "decision": "MATCH",
+          "reason": "clear cosine winner",
+          "session_id": 401,
+          "score": 0.963,
+          "margin": 0.2977
+        }
+      },
+      {
+        "trial": "synth_entry_vs_lot_overhead",
+        "kind": "distinct_hard_angle",
+        "expected_session": 501,
+        "ranked_scores": [
+          [
+            501,
+            0.6932
+          ],
+          [
+            502,
+            0.598
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "no car looks similar enough",
+          "session_id": null,
+          "score": 0.6932,
+          "margin": 0.0953
+        }
+      },
+      {
+        "trial": "lookalike_white_A",
+        "kind": "lookalike",
+        "expected_session": null,
+        "ranked_scores": [
+          [
+            801,
+            0.7872
+          ],
+          [
+            802,
+            0.777
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "two cars look too alike",
+          "session_id": null,
+          "score": 0.7872,
+          "margin": 0.0102
+        }
+      },
+      {
+        "trial": "lookalike_white_B",
+        "kind": "lookalike",
+        "expected_session": null,
+        "ranked_scores": [
+          [
+            901,
+            0.7744
+          ],
+          [
+            902,
+            0.7646
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "two cars look too alike",
+          "session_id": null,
+          "score": 0.7744,
+          "margin": 0.0098
+        }
+      },
+      {
+        "trial": "unassociated_silver_distractor",
+        "kind": "negative",
+        "expected_session": null,
+        "ranked_scores": [
+          [
+            1002,
+            0.6933
+          ],
+          [
+            1001,
+            0.6185
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "no car looks similar enough",
+          "session_id": null,
+          "score": 0.6933,
+          "margin": 0.0748
+        }
+      },
+      {
+        "trial": "agh_src4_parked_shift",
+        "kind": "distinct",
+        "expected_session": 601,
+        "ranked_scores": [
+          [
+            601,
+            0.9745
+          ],
+          [
+            602,
+            -0.0017
+          ]
+        ],
+        "default_070_010": {
+          "decision": "MATCH",
+          "reason": "clear cosine winner",
+          "session_id": 601,
+          "score": 0.9745,
+          "margin": 0.9762
+        }
+      },
+      {
+        "trial": "agh_src1_moving_scale",
+        "kind": "distinct_hard_angle",
+        "expected_session": 701,
+        "ranked_scores": [
+          [
+            701,
+            0.6724
+          ],
+          [
+            702,
+            -0.0003
+          ]
+        ],
+        "default_070_010": {
+          "decision": "ASK_GUARD",
+          "reason": "no car looks similar enough",
+          "session_id": null,
+          "score": 0.6724,
+          "margin": 0.6727
+        }
+      }
+    ],
+    "threshold_sweep": [
+      {
+        "minScore": 0.55,
+        "minMargin": 0.05,
+        "correct_auto_matches": 6,
+        "wrong_auto_matches": 1,
+        "guard_escalations": 3,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.6,
+        "minMargin": 0.08,
+        "correct_auto_matches": 6,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 4,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.65,
+        "minMargin": 0.1,
+        "correct_auto_matches": 4,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 6,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.7,
+        "minMargin": 0.01,
+        "correct_auto_matches": 5,
+        "wrong_auto_matches": 1,
+        "guard_escalations": 4,
+        "lookalike_safely_escalated": 1,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.7,
+        "minMargin": 0.05,
+        "correct_auto_matches": 4,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 6,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.7,
+        "minMargin": 0.1,
+        "correct_auto_matches": 3,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 7,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.75,
+        "minMargin": 0.1,
+        "correct_auto_matches": 3,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 7,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.8,
+        "minMargin": 0.1,
+        "correct_auto_matches": 3,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 7,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      },
+      {
+        "minScore": 0.8,
+        "minMargin": 0.15,
+        "correct_auto_matches": 2,
+        "wrong_auto_matches": 0,
+        "guard_escalations": 8,
+        "lookalike_safely_escalated": 2,
+        "total_trials": 10
+      }
+    ]
+  }
+}

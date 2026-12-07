@@ -1,8 +1,11 @@
 package pk.edu.nust.mcs.parking.web;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -34,6 +37,10 @@ import pk.edu.nust.mcs.parking.application.SlotService.RelocateOutcome;
 import pk.edu.nust.mcs.parking.application.port.CapturedFrame;
 import pk.edu.nust.mcs.parking.application.port.PaymentGateway.PaymentMethod;
 import pk.edu.nust.mcs.parking.application.port.PaymentGateway.SimulatedOutcome;
+import pk.edu.nust.mcs.parking.application.replay.ReplayEngine;
+import pk.edu.nust.mcs.parking.application.vision.VisionImportService;
+import pk.edu.nust.mcs.parking.application.vision.VisionJobService;
+import pk.edu.nust.mcs.parking.application.vision.VisionJobService.VisionJobView;
 import pk.edu.nust.mcs.parking.domain.error.ParkingException;
 import pk.edu.nust.mcs.parking.domain.error.PlateRecognitionException;
 import pk.edu.nust.mcs.parking.domain.plate.PlateNumber;
@@ -42,8 +49,10 @@ import pk.edu.nust.mcs.parking.domain.user.Role;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.DecisionEventEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.ParkingSessionEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.ParkingSessionRepository;
+import pk.edu.nust.mcs.parking.infrastructure.persistence.ReplayRunRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.SlotEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.SlotRepository;
+import pk.edu.nust.mcs.parking.infrastructure.persistence.VisionClipEntity.ClipKind;
 import pk.edu.nust.mcs.parking.infrastructure.security.UserPrincipal;
 
 /**
@@ -64,6 +73,10 @@ public class ClassicJavaUiController {
     private final BillingService billingService;
     private final ParkingSessionRepository sessionRepository;
     private final SlotRepository slotRepository;
+    private final VisionJobService visionJobService;
+    private final VisionImportService visionImportService;
+    private final ReplayEngine replayEngine;
+    private final ReplayRunRepository replayRunRepository;
 
     public ClassicJavaUiController(
             LotQueryService lotQueryService,
@@ -76,7 +89,11 @@ public class ClassicJavaUiController {
             BookingService bookingService,
             BillingService billingService,
             ParkingSessionRepository sessionRepository,
-            SlotRepository slotRepository) {
+            SlotRepository slotRepository,
+            VisionJobService visionJobService,
+            VisionImportService visionImportService,
+            ReplayEngine replayEngine,
+            ReplayRunRepository replayRunRepository) {
         this.lotQueryService = lotQueryService;
         this.entryService = entryService;
         this.exitService = exitService;
@@ -88,6 +105,10 @@ public class ClassicJavaUiController {
         this.billingService = billingService;
         this.sessionRepository = sessionRepository;
         this.slotRepository = slotRepository;
+        this.visionJobService = visionJobService;
+        this.visionImportService = visionImportService;
+        this.replayEngine = replayEngine;
+        this.replayRunRepository = replayRunRepository;
     }
 
     @GetMapping("/login")
@@ -451,6 +472,114 @@ public class ClassicJavaUiController {
         alertService.acknowledge(id, principal.getId());
         redirect.addFlashAttribute("statusMessage", "Acknowledged alert #" + id);
         return "redirect:/classic/admin?lotId=" + lotId;
+    }
+
+    @GetMapping("/vision")
+    public String vision(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long jobId,
+            Model model) {
+        requireAdmin(principal);
+        List<VisionJobView> jobs = visionJobService.listJobs();
+        VisionJobView selectedJob = jobId != null
+                ? visionJobService.getJob(jobId)
+                : (jobs.isEmpty() ? null : jobs.get(0));
+        model.addAttribute("user", principal);
+        model.addAttribute("lots", lotQueryService.listLots());
+        model.addAttribute("jobs", jobs);
+        model.addAttribute("selectedJob", selectedJob);
+        model.addAttribute("runs", replayRunRepository.findAllByOrderByIdDesc());
+        return "classic-vision";
+    }
+
+    @PostMapping("/vision/jobs")
+    public String createVisionJob(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam long lotId,
+            @RequestParam(required = false) String jobKey,
+            RedirectAttributes redirect) {
+        requireAdmin(principal);
+        try {
+            VisionJobView created = visionJobService.createJob(lotId, jobKey, principal.getId());
+            redirect.addFlashAttribute("statusMessage", "Created Vision Job " + created.jobKey());
+            return "redirect:/classic/vision?jobId=" + created.id();
+        } catch (IllegalArgumentException | ParkingException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/classic/vision";
+        }
+    }
+
+    @PostMapping("/vision/jobs/{id}/clips")
+    public String uploadVisionClip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long id,
+            @RequestParam String clipKey,
+            @RequestParam ClipKind kind,
+            @RequestParam Instant scenarioStart,
+            @RequestParam MultipartFile file,
+            RedirectAttributes redirect) {
+        requireAdmin(principal);
+        try (InputStream in = file.getInputStream()) {
+            visionJobService.addClip(id, clipKey, kind, scenarioStart, file.getOriginalFilename(), file.getSize(), in);
+            redirect.addFlashAttribute("statusMessage", "Uploaded clip " + clipKey);
+        } catch (IOException | IllegalArgumentException | ParkingException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/classic/vision?jobId=" + id;
+    }
+
+    @PostMapping("/vision/jobs/{id}/results")
+    public String importVisionResults(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long id,
+            @RequestParam MultipartFile file,
+            RedirectAttributes redirect) {
+        requireAdmin(principal);
+        try (InputStream in = file.getInputStream()) {
+            var res = visionImportService.importResults(id, in, file.getSize());
+            redirect.addFlashAttribute("statusMessage", "Imported results (" + res.status() + ")");
+        } catch (IOException | IllegalArgumentException | ParkingException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/classic/vision?jobId=" + id;
+    }
+
+    @PostMapping("/vision/replay/start")
+    public String startReplay(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam long jobId,
+            @RequestParam(defaultValue = "1.0") double speed,
+            RedirectAttributes redirect) {
+        requireAdmin(principal);
+        try {
+            var run = replayEngine.start(jobId, speed);
+            redirect.addFlashAttribute("statusMessage", "Started replay run #" + run.id());
+        } catch (IllegalArgumentException | ParkingException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/classic/vision?jobId=" + jobId;
+    }
+
+    @PostMapping("/vision/replay/{runId}/{action}")
+    public String controlReplay(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long runId,
+            @PathVariable String action,
+            RedirectAttributes redirect) {
+        requireAdmin(principal);
+        try {
+            switch (action) {
+                case "pause" -> replayEngine.pause(runId);
+                case "resume" -> replayEngine.resume(runId);
+                case "restart" -> replayEngine.restart(runId);
+                case "stop" -> replayEngine.stop(runId);
+                default -> throw new IllegalArgumentException("Unsupported replay action: " + action);
+            }
+            redirect.addFlashAttribute("statusMessage", "Replay run #" + runId + ": " + action);
+        } catch (IllegalArgumentException | ParkingException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/classic/vision";
     }
 
     private static void requireAdmin(UserPrincipal principal) {

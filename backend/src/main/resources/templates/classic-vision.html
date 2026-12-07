@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vision Lab &amp; Replay - Smart Parking Java UI</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 1120px; color: #111827; font-size: 16px; line-height: 1.5; padding: 0 1rem; }
+        .bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+        .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #fff; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+        .btn, button { padding: 0.45rem 0.9rem; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; }
+        .btn-secondary { background: #374151; }
+        .flash { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; background: #ecfdf5; border: 1px solid #a7f3d0; }
+        .err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+        input, select { width: 100%; box-sizing: border-box; padding: 0.45rem; border: 1px solid #d1d5db; border-radius: 6px; margin-bottom: 0.5rem; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+        th, td { border: 1px solid #e5e7eb; padding: 0.5rem; text-align: left; font-size: 14px; }
+        th { background: #f9fafb; }
+        .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; background: #e5e7eb; font-size: 12px; font-weight: 600; }
+        .row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+    </style>
+</head>
+<body>
+<div class="bar">
+    <div>
+        <h1>Vision Lab &amp; Scenario Replay (Java UI)</h1>
+        <a th:href="@{/classic}">&larr; Home</a>
+    </div>
+    <form method="post" th:action="@{/classic/logout}">
+        <button type="submit" class="btn-secondary">Sign Out</button>
+    </form>
+</div>
+
+<div class="flash" th:if="${statusMessage}" th:text="${statusMessage}">Status</div>
+<div class="flash err" th:if="${errorMessage}" th:text="${errorMessage}">Error</div>
+
+<div class="grid">
+    <div class="card">
+        <h2>Create Vision Job</h2>
+        <form method="post" th:action="@{/classic/vision/jobs}">
+            <label>Parking Lot</label>
+            <select name="lotId">
+                <option th:each="lot : ${lots}" th:value="${lot.id}" th:text="${lot.name}">Lot</option>
+            </select>
+            <label>Job Key (optional, a-z0-9_)</label>
+            <input type="text" name="jobKey" placeholder="auto-generated if blank">
+            <button type="submit">Create Job</button>
+        </form>
+    </div>
+
+    <div class="card" th:if="${selectedJob != null}">
+        <h2>Selected Job: <span th:text="${selectedJob.jobKey}">key</span></h2>
+        <p>
+            Status: <span class="badge" th:text="${selectedJob.status}">DRAFT</span>
+            &nbsp;|&nbsp;
+            <a class="btn" th:href="@{/api/vision/jobs/{id}/package(id=${selectedJob.id})}">Export Colab Zip</a>
+        </p>
+        <form method="post" enctype="multipart/form-data" th:action="@{/classic/vision/jobs/{id}/clips(id=${selectedJob.id})}">
+            <label>Clip Key</label>
+            <input type="text" name="clipKey" placeholder="entry_01" required>
+            <label>Kind</label>
+            <select name="kind">
+                <option value="ENTRY">ENTRY</option>
+                <option value="LOT">LOT</option>
+                <option value="EXIT">EXIT</option>
+            </select>
+            <label>Scenario Start (ISO-8601 UTC)</label>
+            <input type="text" name="scenarioStart" value="2026-04-12T11:30:00Z" required>
+            <label>Clip Video (.mp4)</label>
+            <input type="file" name="file" required>
+            <button type="submit">Upload Clip</button>
+        </form>
+        <hr>
+        <form method="post" enctype="multipart/form-data" th:action="@{/classic/vision/jobs/{id}/results(id=${selectedJob.id})}">
+            <label>Upload Colab Results Zip</label>
+            <input type="file" name="file" required>
+            <button type="submit">Import Results</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Vision Jobs</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Job Key</th>
+            <th>Lot ID</th>
+            <th>Status</th>
+            <th>Clips</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="job : ${jobs}">
+            <td th:text="${job.id}">1</td>
+            <td th:text="${job.jobKey}">7f3c2a</td>
+            <td th:text="${job.lotId}">1</td>
+            <td th:text="${job.status}">READY</td>
+            <td th:text="${#lists.size(job.clips)}">3</td>
+            <td class="row-actions">
+                <a class="btn btn-secondary" th:href="@{/classic/vision(jobId=${job.id})}">Inspect</a>
+                <form th:if="${job.status.name() == 'READY'}" method="post" th:action="@{/classic/vision/replay/start}">
+                    <input type="hidden" name="jobId" th:value="${job.id}">
+                    <input type="hidden" name="speed" value="1.0">
+                    <button type="submit">Start Replay</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Replay Runs</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>Run ID</th>
+            <th>Job ID</th>
+            <th>State</th>
+            <th>Started</th>
+            <th>Finished</th>
+            <th>Controls</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="run : ${runs}">
+            <td th:text="${run.id}">1</td>
+            <td th:text="${run.jobId}">1</td>
+            <td th:text="${run.state}">RUNNING</td>
+            <td th:text="${run.startedAt}">-</td>
+            <td th:text="${run.finishedAt}">-</td>
+            <td class="row-actions">
+                <form method="post" th:action="@{/classic/vision/replay/{id}/pause(id=${run.id})}">
+                    <button type="submit">Pause</button>
+                </form>
+                <form method="post" th:action="@{/classic/vision/replay/{id}/resume(id=${run.id})}">
+                    <button type="submit">Resume</button>
+                </form>
+                <form method="post" th:action="@{/classic/vision/replay/{id}/restart(id=${run.id})}">
+                    <button type="submit" class="btn-secondary">Restart</button>
+                </form>
+                <form method="post" th:action="@{/classic/vision/replay/{id}/stop(id=${run.id})}">
+                    <button type="submit" class="btn-secondary">Stop</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

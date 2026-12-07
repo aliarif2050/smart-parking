@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import pk.edu.nust.mcs.parking.application.port.CapturedFrame;
 import pk.edu.nust.mcs.parking.application.port.PlateRecognizer;
 import pk.edu.nust.mcs.parking.application.port.RecognizedRead;
+import pk.edu.nust.mcs.parking.application.replay.ReplayContext;
 import pk.edu.nust.mcs.parking.domain.error.PlateRecognitionException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -69,6 +70,10 @@ public class HttpPlateRecognizer implements PlateRecognizer {
     public List<RecognizedRead> recognize(CapturedFrame frame) throws PlateRecognitionException {
         if (frame == null) {
             throw new IllegalArgumentException("frame must not be null");
+        }
+        ReplayContext replayContext = ReplayContext.current();
+        if (replayContext != null) {
+            return replayContext.recognize(frame);
         }
         byte[] imageBytes = frame.imageBytes();
         if (imageBytes == null || imageBytes.length == 0) {

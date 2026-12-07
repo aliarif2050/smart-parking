@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import pk.edu.nust.mcs.parking.application.port.CapturedFrame;
 import pk.edu.nust.mcs.parking.application.port.PlateRecognizer;
 import pk.edu.nust.mcs.parking.application.port.RecognizedRead;
+import pk.edu.nust.mcs.parking.application.replay.ReplayContext;
 import pk.edu.nust.mcs.parking.domain.error.PlateRecognitionException;
 
 /**
@@ -44,6 +45,10 @@ public class SimulatedPlateRecognizer implements PlateRecognizer {
     public List<RecognizedRead> recognize(CapturedFrame frame) throws PlateRecognitionException {
         if (frame == null) {
             throw new IllegalArgumentException("frame must not be null");
+        }
+        ReplayContext replayContext = ReplayContext.current();
+        if (replayContext != null) {
+            return replayContext.recognize(frame);
         }
         if (simulateTimeout || "__TIMEOUT__".equals(frame.simulatedPlate())) {
             throw new PlateRecognitionException("Simulated plate recognizer timed out");

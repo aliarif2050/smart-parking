@@ -593,6 +593,13 @@ public class SlotService {
         ));
     }
 
+    public void clearDebouncersForSlots(java.util.Collection<Long> slotIds) {
+        if (slotIds == null) {
+            return;
+        }
+        slotIds.forEach(debouncers::remove);
+    }
+
     private void resetDebouncerAfterCommit(long slotId) {
         runAfterCommit(() -> debouncers.remove(slotId));
     }

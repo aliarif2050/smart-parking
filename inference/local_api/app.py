@@ -33,13 +33,23 @@ class PaddlePlateReader:
     def __init__(self) -> None:
         from paddleocr import PaddleOCR  # type: ignore[import-not-found]
 
-        self._ocr = PaddleOCR(
-            lang="en",
-            device="cpu",
-            use_doc_orientation_classify=False,
-            use_doc_unwarping=False,
-            use_textline_orientation=False,
-        )
+        try:
+            self._ocr = PaddleOCR(
+                lang="en",
+                device="cpu",
+                enable_mkldnn=False,
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
+                use_textline_orientation=False,
+            )
+        except TypeError:
+            self._ocr = PaddleOCR(
+                lang="en",
+                device="cpu",
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
+                use_textline_orientation=False,
+            )
 
     def __call__(self, image_bgr: np.ndarray) -> tuple[str, float]:
         res = self._ocr.predict(image_bgr)[0]
@@ -50,15 +60,42 @@ class PaddlePlateReader:
         return ("".join(texts), min(scores))
 
 
+class RapidPlateReader:
+    """Lightweight CPU ONNX OCR backend via rapidocr-onnxruntime."""
+
+    def __init__(self) -> None:
+        from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-not-found]
+
+        self._ocr = RapidOCR()
+
+    def __call__(self, image_bgr: np.ndarray) -> tuple[str, float]:
+        res, _ = self._ocr(image_bgr)
+        if not res:
+            return ("", 0.0)
+        texts = [str(item[1]) for item in res if len(item) >= 3 and item[1]]
+        scores = [float(item[2]) for item in res if len(item) >= 3 and item[1]]
+        if not texts or not scores:
+            return ("", 0.0)
+        return ("".join(texts), min(scores))
+
+
 def _load_default_reader() -> tuple[PlateReader | None, str]:
     mode = os.environ.get("LOCAL_API_BACKEND", "auto").strip().lower()
     if mode == "disabled":
         return None, "disabled"
-    try:
-        return PaddlePlateReader(), "paddleocr"
-    except Exception as exc:  # pragma: no cover - optional heavy dependency
-        logger.info("PaddleOCR backend unavailable (%s); /v1/plates/read will return 503 unless injected", exc)
-        return None, "unavailable"
+    if mode in ("auto", "rapidocr"):
+        try:
+            return RapidPlateReader(), "rapidocr"
+        except Exception as exc:  # pragma: no cover - optional dependency
+            if mode == "rapidocr":
+                logger.info("RapidOCR backend unavailable (%s)", exc)
+                return None, "unavailable"
+    if mode in ("auto", "paddle", "paddleocr"):
+        try:
+            return PaddlePlateReader(), "paddleocr"
+        except Exception as exc:  # pragma: no cover - optional heavy dependency
+            logger.info("PaddleOCR backend unavailable (%s); /v1/plates/read will return 503 unless injected", exc)
+    return None, "unavailable"
 
 
 def create_app(reader: PlateReader | Callable[[np.ndarray], tuple[str, float]] | None = None) -> FastAPI:

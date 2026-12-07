@@ -3,6 +3,7 @@ uvicorn[standard]>=0.32.0,<1.0
 python-multipart>=0.0.12,<1.0
 numpy>=1.26.0,<3.0
 opencv-python-headless>=4.10.0,<6.0
-# Optional real CPU OCR backend (uncomment on a machine running live HTTP mode):
+# Optional CPU OCR backends (RapidOCR ONNX is lightweight; PaddleOCR matches Colab):
+# rapidocr-onnxruntime>=1.4.0,<2.0
 # paddleocr==3.8.0
 # paddlepaddle==3.3.1

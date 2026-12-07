@@ -15,4 +15,6 @@ public interface ReceiptRepository extends JpaRepository<ReceiptEntity, Long> {
     Optional<ReceiptEntity> findByReceiptNo(String receiptNo);
 
     List<ReceiptEntity> findByPaymentIdIn(Collection<Long> paymentIds);
+
+    void deleteByPaymentIdIn(Collection<Long> paymentIds);
 }

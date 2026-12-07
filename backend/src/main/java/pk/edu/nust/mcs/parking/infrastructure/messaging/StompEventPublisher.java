@@ -54,6 +54,14 @@ public class StompEventPublisher implements EventPublisher {
         sendAfterCommit("/topic/alerts", update);
     }
 
+    @Override
+    public void publishReplayTick(ReplayTickUpdate update) {
+        if (update == null) {
+            throw new IllegalArgumentException("replay tick update must not be null");
+        }
+        sendAfterCommit("/topic/replay/" + update.runId(), update);
+    }
+
     public EventLog<ParkingEvent> eventLog() {
         return eventLog;
     }

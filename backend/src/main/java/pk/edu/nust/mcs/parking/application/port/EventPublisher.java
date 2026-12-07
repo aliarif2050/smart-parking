@@ -20,6 +20,8 @@ public interface EventPublisher {
 
     void publishAlert(AlertTopicUpdate update);
 
+    void publishReplayTick(ReplayTickUpdate update);
+
     record ChangedSlot(long slotId, String label, SlotStatus status, Long sessionId, String plate) {
     }
 
@@ -62,5 +64,17 @@ public interface EventPublisher {
             Instant createdAt,
             Instant acknowledgedAt,
             Long eventId) {
+    }
+
+    record ReplayTickUpdate(
+            long runId,
+            long jobId,
+            String clip,
+            String clipKind,
+            long positionMs,
+            long durationMs,
+            double speed,
+            String state,
+            Instant scenarioTime) {
     }
 }

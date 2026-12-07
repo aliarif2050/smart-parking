@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface DecisionEventRepository extends JpaRepository<DecisionEventEntity, Long> {
 
     List<DecisionEventEntity> findTop50ByLotIdOrderByOccurredAtDescIdDesc(Long lotId);
+
+    void deleteBySessionIdIn(java.util.Collection<Long> sessionIds);
 }

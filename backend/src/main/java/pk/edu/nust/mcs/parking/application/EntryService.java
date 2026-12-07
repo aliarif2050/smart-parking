@@ -139,7 +139,9 @@ public class EntryService {
         ParkingLotEntity lot = lotQueryService.resolveLotByGateId(gateId);
         // Perform external recognition outside DB transaction so no connection is held during HTTP timeout
         List<RecognizedRead> recognized = plateRecognizer.recognize(frame);
-        String source = (frame.imageBytes() != null && frame.imageBytes().length > 0) ? "CAMERA" : "SIMULATED";
+        String source = pk.edu.nust.mcs.parking.application.replay.ReplayContext.current() != null
+                ? "REPLAY"
+                : ((frame.imageBytes() != null && frame.imageBytes().length > 0) ? "CAMERA" : "SIMULATED");
 
         try {
             return transactionTemplate.execute(status -> processRecognizedEntry(lot, gateId, source, recognized));
@@ -376,6 +378,8 @@ public class EntryService {
         AllocatedSlot allocated = slotService.allocateNearestSlot(lotId, plateOrNull, now);
         SlotEntity assignedSlot = allocated.slot();
         String ticketCode = qrTicketGenerator.generateTicketCode(lotId, now);
+        pk.edu.nust.mcs.parking.application.replay.ReplayContext replayContext =
+                pk.edu.nust.mcs.parking.application.replay.ReplayContext.current();
         ParkingSession domain = ParkingSession.open(
                 lotId,
                 plateOrNull,
@@ -383,9 +387,10 @@ public class EntryService {
                 assignedSlot.getId(),
                 allocated.bookingId(),
                 now,
-                source
+                replayContext != null ? "REPLAY" : source
         );
-        ParkingSessionEntity savedSession = sessions.save(PersistenceMapper.toNewEntity(domain, null));
+        ParkingSessionEntity savedSession = sessions.save(
+                PersistenceMapper.toNewEntity(domain, replayContext != null ? replayContext.runId() : null));
 
         String plateLabel = plateOrNull != null ? plateOrNull.value() : ticketCode;
         String summary = "ENTRY: %s accepted, session %d opened -> %s."

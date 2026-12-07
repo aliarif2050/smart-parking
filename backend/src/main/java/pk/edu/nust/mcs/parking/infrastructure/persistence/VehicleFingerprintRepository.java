@@ -13,4 +13,14 @@ public interface VehicleFingerprintRepository extends JpaRepository<VehicleFinge
     Optional<VehicleFingerprintEntity> findFirstBySessionIdOrderByIdDesc(Long sessionId);
 
     List<VehicleFingerprintEntity> findBySessionIdIn(Collection<Long> sessionIds);
+
+    List<VehicleFingerprintEntity> findByClipIdOrderByIdAsc(Long clipId);
+
+    Optional<VehicleFingerprintEntity> findFirstByClipIdOrderByIdAsc(Long clipId);
+
+    long countByClipIdIn(Collection<Long> clipIds);
+
+    void deleteByClipIdIn(Collection<Long> clipIds);
+
+    void deleteBySessionIdIn(Collection<Long> sessionIds);
 }

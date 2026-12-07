@@ -27,6 +27,8 @@ if str(COLAB_DIR) not in sys.path:
 if str(INFERENCE_DIR) not in sys.path:
     sys.path.insert(0, str(INFERENCE_DIR))
 
+import build_demo_bundle  # noqa: E402
+import evaluate_accuracy  # noqa: E402
 import fetch_datasets  # noqa: E402
 import vision_core  # noqa: E402
 from local_api.app import MAX_IMAGE_BYTES, create_app  # noqa: E402
@@ -427,3 +429,44 @@ def test_local_api_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
     assert unavailable_client.get("/health").json()["ready"] is False
     unavail = unavailable_client.post("/v1/plates/read", files={"file": ("plate.jpg", jpg_bytes, "image/jpeg")})
     assert unavail.status_code == 503
+
+
+def test_demo_results_bundle_validates_with_media_and_crops(tmp_path: Path) -> None:
+    sample_job = json.loads((SAMPLE_RESULTS_DIR / "job.json").read_text("utf-8"))
+    built_zip = build_demo_bundle.build_demo_bundle(output_zip=tmp_path / "results_7f3c2a_demo.zip")
+    assert built_zip.is_file()
+
+    validated = vision_core.validate_results_zip(built_zip, job=sample_job, require_media=True)
+    assert validated["manifest"]["job_id"] == "7f3c2a"
+    assert validated["manifest"]["counts"] == {"plate_reads": 5, "fingerprints": 2, "occupancy": 10}
+    assert all(r["crop"] and r["crop"].startswith("crops/") for r in validated["plate_reads"])
+
+    # Also verify pre-generated bundle under data/results_7f3c2a_demo.zip when present
+    repo_demo_zip = REPO_ROOT / "data" / "results_7f3c2a_demo.zip"
+    assert repo_demo_zip.is_file(), f"Missing demo zip: {repo_demo_zip}"
+    vision_core.validate_results_zip(repo_demo_zip, job=sample_job, require_media=True)
+
+
+def test_evaluate_accuracy_outputs_and_reid_calibration(tmp_path: Path) -> None:
+    json_out = tmp_path / "accuracy_report.json"
+    md_out = tmp_path / "VISION_ACCURACY.md"
+    report = evaluate_accuracy.run_evaluation(report_json_path=json_out, report_md_path=md_out)
+
+    assert json_out.is_file()
+    assert md_out.is_file()
+    md_text = md_out.read_text("utf-8")
+    assert "SYNTHETIC" in md_text
+    assert "REAL POLISH PLATES" in md_text
+    assert "pending" in md_text.lower()
+
+    # Synthetic 3-clip scenario expectations
+    syn = report["synthetic"]
+    assert all(g["voted_exact_accepted"] for g in syn["gate_clips"])
+    assert syn["lot_clip"]["debounced_slot_accuracy"] == 1.0
+    assert syn["lot_clip"]["debounced_states"]["S1-07"] == [False, False, False, False, True, True]
+
+    # Re-ID calibration must safely block look-alike white sedans at default (0.70, 0.10)
+    sweep = report["reid_calibration"]["threshold_sweep"]
+    default_row = next(r for r in sweep if math.isclose(r["minScore"], 0.70) and math.isclose(r["minMargin"], 0.10))
+    assert default_row["wrong_auto_matches"] == 0
+    assert default_row["lookalike_safely_escalated"] == 2

@@ -8,6 +8,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import pk.edu.nust.mcs.parking.application.replay.ScenarioClock;
 
 @SpringBootApplication
 @EnableScheduling
@@ -25,7 +26,7 @@ public class SmartParkingApplication {
      */
     @Bean
     public Clock systemUtcClock() {
-        return Clock.systemUTC();
+        return ScenarioClock.delegatingSystemUtcClock();
     }
 
     /**

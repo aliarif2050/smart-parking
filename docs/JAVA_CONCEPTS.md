@@ -9,7 +9,7 @@ Regenerate from `backend/`:
 java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 ```
 
-**Required §6.2 tags covered:** 30 / 30 (**Total indexed occurrences:** 214)
+**Required §6.2 tags covered:** 30 / 30 (**Total indexed occurrences:** 223)
 
 ## Concept Tag Summary (§6.2)
 
@@ -21,7 +21,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `AF-RI` | 7 | COVERED |
 | `REP-EXPOSURE` | 11 | COVERED |
 | `IMMUTABLE` | 13 | COVERED |
-| `CAST-WIDEN` | 4 | COVERED |
+| `CAST-WIDEN` | 5 | COVERED |
 | `CAST-NARROW` | 4 | COVERED |
 | `CAST-UP` | 5 | COVERED |
 | `CAST-DOWN` | 5 | COVERED |
@@ -30,8 +30,8 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `PARSE` | 2 | COVERED |
 | `REUSE` | 10 | COVERED |
 | `GENERICS` | 3 | COVERED |
-| `INHERIT` | 1 | COVERED |
-| `POLY` | 8 | COVERED |
+| `INHERIT` | 2 | COVERED |
+| `POLY` | 9 | COVERED |
 | `OVERLOAD` | 13 | COVERED |
 | `SEALED` | 10 | COVERED |
 | `ENUM` | 8 | COVERED |
@@ -39,10 +39,10 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `COMPARE` | 4 | COVERED |
 | `EXC-CHECKED` | 2 | COVERED |
 | `EXC-UNCHECKED` | 5 | COVERED |
-| `TRY-RES` | 5 | COVERED |
+| `TRY-RES` | 9 | COVERED |
 | `OPTIONAL` | 5 | COVERED |
 | `STREAMS` | 9 | COVERED |
-| `CONCURRENCY` | 5 | COVERED |
+| `CONCURRENCY` | 7 | COVERED |
 | `ANNOTATION` | 2 | COVERED |
 | `SPEC` | 25 | COVERED |
 
@@ -92,6 +92,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `CAST-WIDEN` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/money/Money.java` | 48 | int is widened to long before multiplying so large rupee amounts cannot overflow |
 | `CAST-WIDEN` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/PageResult.java` | 50 | widen page + 1 to long before multiplying by size to prevent overflow |
 | `CAST-WIDEN` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 30 | each float widens to double implicitly without precision loss |
+| `CAST-WIDEN` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/vision/ResultsArchive.java` | 68 | int byte count widened to long so cumulative archive size cannot overflow |
 | `CHECKREP` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/booking/TimeWindow.java` | 46 | verifies internal interval invariant after construction |
 | `CHECKREP` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/money/Money.java` | 22 | every construction path verifies the rep invariant |
 | `CHECKREP` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/occupancy/OccupancyDebouncer.java` | 65 | ensures threshold >= 1 and every streak remains strictly below threshold |
@@ -103,6 +104,8 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `COMPARE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleMatcher.java` | 81 | highest score first, lowest sessionId breaks ties deterministically |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/BookingService.java` | 77 | slot row lock prevents concurrent overlapping bookings on the same slot |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/SlotService.java` | 130 | serialized by database PESSIMISTIC_WRITE lock to prevent double allocation (TC-10) |
+| `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/replay/ReplayEngine.java` | 414 | ReentrantLock + Condition coordinates pause/resume/stop cleanly per replay worker thread |
+| `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/replay/ScenarioClock.java` | 20 | lock-free AtomicReference coordinates reads from UI/polling threads with replay advances |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/event/EventLog.java` | 20 | monitor lock serializes concurrent appends and reads |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/occupancy/OccupancyDebouncer.java` | 91 | synchronized access keeps per-slot streak and state transitions atomic |
 | `CONCURRENCY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/persistence/SlotRepository.java` | 33 | pessimistic write lock serializes concurrent slot allocation across requests |
@@ -140,6 +143,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `IMMUTABLE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/TruthCsvReader.java` | 35 | immutable ground-truth annotation record |
 | `IMMUTABLE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 14 | final class with private final copied vector and no mutators |
 | `IMMUTABLE` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/security/UserPrincipal.java` | 13 | final fields and unmodifiable authority list safe across concurrent requests |
+| `INHERIT` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/replay/ScenarioClock.java` | 15 | extends java.time.Clock to substitute simulated replay time polymorphically |
 | `INHERIT` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/error/ParkingException.java` | 6 | root of the unchecked domain exception hierarchy |
 | `OPTIONAL` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/occupancy/OccupancyDebouncer.java` | 81 | empty result explicitly signals flicker/debounced no-op |
 | `OPTIONAL` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/session/ParkingSession.java` | 278 | anonymous QR sessions have no plate |
@@ -147,7 +151,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `OPTIONAL` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/PlateVoter.java` | 45 | no clear winner is a normal domain outcome, neither null nor an exception |
 | `OPTIONAL` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/persistence/UserRepository.java` | 11 | absence of a matching account is explicit |
 | `OVERLOAD` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/EntryService.java` | 134 | camera entry overload taking CapturedFrame and voting/gating OCR reads |
-| `OVERLOAD` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/EntryService.java` | 162 | manual entry overload accepting a pre-validated PlateNumber |
+| `OVERLOAD` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/EntryService.java` | 164 | manual entry overload accepting a pre-validated PlateNumber |
 | `OVERLOAD` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/booking/TimeWindow.java` | 57 | clock-injected factory enforces 7-day advance booking horizon |
 | `OVERLOAD` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/booking/TimeWindow.java` | 69 | explicit instant variant for deterministic boundary checks |
 | `OVERLOAD` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/occupancy/OccupancyDebouncer.java` | 80 | single-slot convenience overload |
@@ -166,8 +170,9 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/tariff/HourlyTariff.java` | 31 | dynamic dispatch through TariffPolicy interface |
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/tariff/PeakTariff.java` | 42 | peak-aware override invoked dynamically via TariffPolicy |
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleMatcher.java` | 66 | cosine implementation dispatched through VehicleMatcher |
-| `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/HttpPlateRecognizer.java` | 67 | HTTP adapter interchangeable with SimulatedPlateRecognizer behind PlateRecognizer port |
-| `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/SimulatedPlateRecognizer.java` | 42 | simulated strategy selected via Spring configuration without changing EntryService/ExitService |
+| `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/HttpPlateRecognizer.java` | 68 | HTTP adapter interchangeable with SimulatedPlateRecognizer behind PlateRecognizer port |
+| `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/ReplayPlateRecognizer.java` | 15 | interchangeable with SimulatedPlateRecognizer and HttpPlateRecognizer behind PlateRecognizer port |
+| `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/SimulatedPlateRecognizer.java` | 43 | simulated strategy selected via Spring configuration without changing EntryService/ExitService |
 | `POLY` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/payment/SimulatedPaymentGateway.java` | 18 | interchangeable payment gateway adapter behind PaymentGateway port |
 | `PRECOND` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/auth/AuthService.java` | 37 | public registration input validated before persistence |
 | `PRECOND` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/CsvFormulaSanitizer.java` | 37 | reject null cell list |
@@ -215,7 +220,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 79 | Apache Commons Math RealVector.cosine performs dot-product and norm division |
 | `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/qr/QrTicketGenerator.java` | 37 | ZXing QRCodeWriter encodes the ticket payload without custom matrix code |
 | `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/security/SecurityConfig.java` | 40 | standard BCrypt hashing with built-in salt |
-| `SEALED` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/ExitService.java` | 252 | exhaustive handling of PlateMatcher.Result outcomes |
+| `SEALED` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/ExitService.java` | 254 | exhaustive handling of PlateMatcher.Result outcomes |
 | `SEALED` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/SlotService.java` | 285 | exhaustive handling over RelocationResolver.Resolution sealed subtypes |
 | `SEALED` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/event/ParkingEvent.java` | 14 | sealed event hierarchy guarantees exhaustive handling across all domain event types |
 | `SEALED` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/event/ParkingEvent.java` | 40 | exhaustive pattern-matching switch across all permitted ParkingEvent records |
@@ -262,5 +267,9 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/ReportService.java` | 79 | ensures CSVPrinter and writer flush and close cleanly |
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/TruthCsvReader.java` | 49 | ensures file reader always closes even when parsing fails |
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/TruthCsvReader.java` | 67 | parser closes cleanly on both normal completion and parse errors |
-| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/HttpPlateRecognizer.java` | 121 | ensures ByteArrayOutputStream closes deterministically even on unexpected errors |
+| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/HttpPlateRecognizer.java` | 126 | ensures ByteArrayOutputStream closes deterministically even on unexpected errors |
+| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/vision/JobPackager.java` | 49 | ensures ZipOutputStream finishes central directory cleanly |
+| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/vision/JsonLinesReader.java` | 31 | BufferedReader closes deterministically on malformed JSON lines |
+| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/vision/ResultsArchive.java` | 46 | guarantees ZipInputStream closes even when an unsafe entry aborts extraction |
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/tools/ConceptIndexer.java` | 122 | ensures directory walk stream closes deterministically |
+| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/web/MediaController.java` | 76 | closes media InputStream cleanly after reading bounded range chunk |

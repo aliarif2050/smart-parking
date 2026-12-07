@@ -7,6 +7,8 @@ import type {
   AdminUserDto,
   AlertItem,
   BookingDto,
+  ClipKind,
+  ClipSlotDto,
   CreateBookingRequest,
   DemoResetResponse,
   DriverSessionDto,
@@ -31,12 +33,16 @@ import type {
   ReceiptDto,
   RelocateResponse,
   RepeatVisitorResponse,
+  ReplayRunDto,
   RevenueResponse,
   Role,
   SlotStatus,
   TariffType,
   UserResponse,
   UtilisationResponse,
+  VisionClipDto,
+  VisionImportReportDto,
+  VisionJobDto,
 } from '../types/api';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -588,5 +594,90 @@ export const adminCrudApi = {
   deleteFlaggedPlate: (id: number) =>
     apiRequest<void>(`/api/admin/flagged-plates/${id}`, {
       method: 'DELETE',
+    }),
+};
+
+export const visionApi = {
+  listJobs: () => apiRequest<VisionJobDto[]>('/api/vision/jobs'),
+  getJob: (jobId: number) => apiRequest<VisionJobDto>(`/api/vision/jobs/${jobId}`),
+  createJob: (payload: { lotId: number; jobKey?: string }) =>
+    apiRequest<VisionJobDto>('/api/vision/jobs', {
+      method: 'POST',
+      body: payload,
+    }),
+  uploadClip: (
+    jobId: number,
+    payload: { clipKey: string; kind: ClipKind; scenarioStart: string; file: File }
+  ) => {
+    const form = new FormData();
+    form.append('clipKey', payload.clipKey);
+    form.append('kind', payload.kind);
+    form.append('scenarioStart', payload.scenarioStart);
+    form.append('file', payload.file);
+    return apiRequest<VisionClipDto>(`/api/vision/jobs/${jobId}/clips`, {
+      method: 'POST',
+      body: form,
+    });
+  },
+  saveClipSlots: (jobId: number, clipKey: string, slots: ClipSlotDto[]) =>
+    apiRequest<ClipSlotDto[]>(
+      `/api/vision/jobs/${jobId}/clips/${encodeURIComponent(clipKey)}/slots`,
+      {
+        method: 'PUT',
+        body: { slots },
+      }
+    ),
+  packageUrl: (jobId: number) => `/api/vision/jobs/${jobId}/package`,
+  downloadPackage: async (jobId: number, jobKey: string): Promise<void> => {
+    const res = await fetch(`/api/vision/jobs/${jobId}/package`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const problem = await parseProblem(res);
+      throw new ApiError(problem);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `job_${jobKey}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
+  uploadResults: (jobId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiRequest<VisionImportReportDto>(`/api/vision/jobs/${jobId}/results`, {
+      method: 'POST',
+      body: form,
+    });
+  },
+};
+
+export const replayApi = {
+  start: (payload: { jobId: number; speed: number }) =>
+    apiRequest<ReplayRunDto>('/api/replay-runs', {
+      method: 'POST',
+      body: payload,
+    }),
+  get: (runId: number) => apiRequest<ReplayRunDto>(`/api/replay-runs/${runId}`),
+  pause: (runId: number) =>
+    apiRequest<ReplayRunDto>(`/api/replay-runs/${runId}/pause`, {
+      method: 'POST',
+    }),
+  resume: (runId: number) =>
+    apiRequest<ReplayRunDto>(`/api/replay-runs/${runId}/resume`, {
+      method: 'POST',
+    }),
+  restart: (runId: number) =>
+    apiRequest<ReplayRunDto>(`/api/replay-runs/${runId}/restart`, {
+      method: 'POST',
+    }),
+  stop: (runId: number) =>
+    apiRequest<ReplayRunDto>(`/api/replay-runs/${runId}/stop`, {
+      method: 'POST',
     }),
 };

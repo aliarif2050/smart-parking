@@ -86,6 +86,12 @@ public class SecurityConfig {
                             "/classic/login", "/api/health",
                             "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/auth/csrf"
                     ).permitAll()
+                    .requestMatchers(HttpMethod.GET,
+                            "/login", "/register", "/guard", "/monitor", "/monitor/**",
+                            "/book", "/book/**", "/my/bookings", "/my/sessions", "/receipt/**",
+                            "/vision", "/admin", "/admin/alerts", "/admin/reports", "/admin/setup",
+                            "/display/**"
+                    ).permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/lots", "/api/lots/*/availability").permitAll()
                     .requestMatchers("/api/auth/me").authenticated()
                     .requestMatchers("/api/admin/**", "/api/vision/**", "/api/replay-runs/**", "/api/demo/**")

@@ -16,6 +16,7 @@ import { MySessionsPage } from './pages/MySessionsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ReceiptPage } from './pages/ReceiptPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { VisionLabPage } from './pages/VisionLabPage';
 
 export function AppRoutes() {
   return (
@@ -34,17 +35,8 @@ export function AppRoutes() {
         <Route path="/my/sessions" element={<MySessionsPage />} />
         <Route path="/receipt/:no" element={<ReceiptPage />} />
 
-        {/* M5 / M6b Admin placeholders */}
-        <Route
-          path="/vision"
-          element={
-            <PlaceholderPage
-              title="Vision Lab"
-              milestone="Milestone M6b"
-              description="Four-step Colab footage job preparation, slot polygon annotation, results import, and ReplayEngine playback arrive in Milestone M6b."
-            />
-          }
-        />
+        {/* M6b Vision Lab */}
+        <Route path="/vision" element={<VisionLabPage />} />
         {/* M5 Admin F5 screens */}
         <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="/admin/alerts" element={<AdminAlertsPage />} />

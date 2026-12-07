@@ -48,4 +48,8 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSessionEn
     List<ParkingSessionEntity> findByLotIdOrderByEntryAtAscIdAsc(Long lotId);
 
     List<ParkingSessionEntity> findAllByOrderByEntryAtAscIdAsc();
+
+    List<ParkingSessionEntity> findByReplayRunIdOrderByIdAsc(Long replayRunId);
+
+    void deleteByReplayRunId(Long replayRunId);
 }

@@ -500,6 +500,60 @@ export interface DemoResetResponse {
   message: string;
 }
 
+export type VisionJobStatus = 'DRAFT' | 'EXPORTED' | 'READY' | 'FAILED';
+export type ClipKind = 'ENTRY' | 'EXIT' | 'LOT';
+
+export interface ClipSlotDto {
+  slot: string;
+  polygon: Array<[number, number]>;
+}
+
+export interface VisionClipDto {
+  id: number;
+  clipKey: string;
+  kind: ClipKind;
+  scenarioStart: string;
+  previewUrl: string;
+  slots: ClipSlotDto[];
+}
+
+export interface VisionJobDto {
+  id: number;
+  jobKey: string;
+  lotId: number;
+  status: VisionJobStatus;
+  createdAt: string;
+  resultsSha256: string | null;
+  failureReason: string | null;
+  versions: Record<string, string> | null;
+  clips: VisionClipDto[];
+}
+
+export interface VisionImportReportDto {
+  jobId: number;
+  jobKey: string;
+  status: VisionJobStatus;
+  idempotent: boolean;
+  resultsSha256: string | null;
+  counts: {
+    plateReads: number;
+    fingerprints: number;
+    occupancy: number;
+  };
+  versions: Record<string, string> | null;
+}
+
+export interface ReplayRunDto {
+  id: number;
+  jobId: number;
+  state: ReplayState;
+  speed: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export type ReplayTickMessage = ReplayTopicEvent;
+
 export interface SlotTopicChange {
   slotId: number;
   label: string;

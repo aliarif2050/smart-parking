@@ -147,7 +147,9 @@ public class ExitService {
         }
         ParkingLotEntity lot = lotQueryService.resolveLotByGateId(gateId);
         List<RecognizedRead> recognized = plateRecognizer.recognize(frame);
-        String source = (frame.imageBytes() != null && frame.imageBytes().length > 0) ? "CAMERA" : "SIMULATED";
+        String source = pk.edu.nust.mcs.parking.application.replay.ReplayContext.current() != null
+                ? "REPLAY"
+                : ((frame.imageBytes() != null && frame.imageBytes().length > 0) ? "CAMERA" : "SIMULATED");
 
         return transactionTemplate.execute(status -> processRecognizedExit(lot, gateId, source, recognized));
     }

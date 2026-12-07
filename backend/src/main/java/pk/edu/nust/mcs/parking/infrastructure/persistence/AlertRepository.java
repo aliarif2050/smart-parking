@@ -19,4 +19,6 @@ public interface AlertRepository extends JpaRepository<AlertEntity, Long> {
             Long lotId, AlertType type, String message);
 
     List<AlertEntity> findAllByOrderByCreatedAtDescIdDesc();
+
+    void deleteBySessionIdIn(java.util.Collection<Long> sessionIds);
 }

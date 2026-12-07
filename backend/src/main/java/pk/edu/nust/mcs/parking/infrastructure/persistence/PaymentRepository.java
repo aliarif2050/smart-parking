@@ -17,5 +17,9 @@ public interface PaymentRepository extends JpaRepository<PaymentEntity, Long> {
 
     List<PaymentEntity> findBySessionIdInAndStatus(Collection<Long> sessionIds, String status);
 
+    List<PaymentEntity> findBySessionIdIn(Collection<Long> sessionIds);
+
+    void deleteBySessionIdIn(Collection<Long> sessionIds);
+
     List<PaymentEntity> findByStatusAndPaidAtGreaterThanEqualOrderByPaidAtAsc(String status, Instant from);
 }
