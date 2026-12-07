@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SectionRepository extends JpaRepository<SectionEntity, Long> {
 
     List<SectionEntity> findByLotIdOrderByIdAsc(Long lotId);
+
+    boolean existsByLotIdAndCodeIgnoreCase(Long lotId, String code);
 }

@@ -207,8 +207,9 @@ class SlotAndAlertServiceMockitoTest {
     void alertServiceDeduplicatesUnacknowledgedLotFullAlerts_TC24() {
         AlertRepository alertRepo = mock(AlertRepository.class);
         ParkingLotRepository lotRepo = mock(ParkingLotRepository.class);
+        ParkingSessionRepository sessionRepo = mock(ParkingSessionRepository.class);
         EventPublisher pub = mock(EventPublisher.class);
-        AlertService service = new AlertService(alertRepo, lotRepo, pub, Clock.fixed(NOW, ZoneOffset.UTC));
+        AlertService service = new AlertService(alertRepo, lotRepo, sessionRepo, pub, Clock.fixed(NOW, ZoneOffset.UTC), 12L);
 
         when(lotRepo.findById(1L)).thenReturn(Optional.of(lot));
         AlertEntity existing = new AlertEntity(1L, AlertType.LOT_FULL, AlertSeverity.MEDIUM, "Full", null, NOW);

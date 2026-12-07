@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.FlaggedPlateRepository;
+import pk.edu.nust.mcs.parking.infrastructure.persistence.ParkingSessionRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.UserRepository;
 import pk.edu.nust.mcs.parking.infrastructure.seed.DemoAccountSeeder;
 import pk.edu.nust.mcs.parking.infrastructure.seed.DemoDataSeeder;
@@ -24,6 +25,9 @@ class SmartParkingApplicationTests {
 
     @Autowired
     private FlaggedPlateRepository flaggedPlateRepository;
+
+    @Autowired
+    private ParkingSessionRepository parkingSessionRepository;
 
     @Autowired
     private DemoAccountSeeder demoAccountSeeder;
@@ -49,13 +53,16 @@ class SmartParkingApplicationTests {
         assertThat(userRepository.existsByEmailIgnoreCase("guard@smartparking.local")).isTrue();
         assertThat(userRepository.existsByEmailIgnoreCase("admin@smartparking.local")).isTrue();
         assertThat(flaggedPlateRepository.findByPlateAndActiveTrue(DemoDataSeeder.DEMO_FLAGGED_PLATE)).isPresent();
+        assertThat(parkingSessionRepository.count()).isGreaterThan(500);
 
         // Re-running seeders must be idempotent
         long beforeUsers = userRepository.count();
         long beforeFlagged = flaggedPlateRepository.count();
+        long beforeSessions = parkingSessionRepository.count();
         demoAccountSeeder.seedAll();
         demoDataSeeder.seedAll();
         assertThat(userRepository.count()).isEqualTo(beforeUsers);
         assertThat(flaggedPlateRepository.count()).isEqualTo(beforeFlagged);
+        assertThat(parkingSessionRepository.count()).isEqualTo(beforeSessions);
     }
 }

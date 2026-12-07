@@ -2,6 +2,9 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AppProvider } from './context/AppContext';
 import { AdminAlertsPage } from './pages/AdminAlertsPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
+import { AdminSetupPage } from './pages/AdminSetupPage';
 import { BookSlotPage } from './pages/BookSlotPage';
 import { EntranceDisplayPage } from './pages/EntranceDisplayPage';
 import { GuardWorkQueuePage } from './pages/GuardWorkQueuePage';
@@ -42,37 +45,11 @@ export function AppRoutes() {
             />
           }
         />
-        <Route
-          path="/admin"
-          element={
-            <PlaceholderPage
-              title="Admin Analytics Dashboard"
-              milestone="Milestone M5"
-              description="Day-by-hour occupancy heatmaps, section utilisation, dwell statistics, revenue charts, and 8-week weighted forecasts arrive in Milestone M5."
-            />
-          }
-        />
+        {/* M5 Admin F5 screens */}
+        <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="/admin/alerts" element={<AdminAlertsPage />} />
-        <Route
-          path="/admin/reports"
-          element={
-            <PlaceholderPage
-              title="Admin Reports & CSV Export"
-              milestone="Milestone M5"
-              description="Formula-safe CSV session reports and period analytics arrive in Milestone M5."
-            />
-          }
-        />
-        <Route
-          path="/admin/setup"
-          element={
-            <PlaceholderPage
-              title="Admin Setup & Configuration"
-              milestone="Milestone M5"
-              description="CRUD management for parking lots, sections, slots, tariffs, user accounts, and flagged plates arrives in Milestone M5."
-            />
-          }
-        />
+        <Route path="/admin/reports" element={<AdminReportsPage />} />
+        <Route path="/admin/setup" element={<AdminSetupPage />} />
 
         <Route
           path="*"

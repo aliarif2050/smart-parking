@@ -119,24 +119,14 @@ class M3GateSlotAlertIntegrationTest {
                 entity.getPasswordHash(), entity.getRole(), entity.isEnabled());
     }
 
+    @Autowired
+    private DemoDataSeeder demoDataSeeder;
+
     @AfterEach
     void resetState() {
         simulatedPlateRecognizer.setSimulateTimeout(false);
         simulatedPlateRecognizer.resetScript();
-        tx.executeWithoutResult(status -> {
-            alerts.deleteAll();
-            decisionEvents.deleteAll();
-            plateReads.deleteAll();
-            fingerprints.deleteAll();
-            sessions.deleteAll();
-            bookings.deleteAll();
-            for (long lotId = 1; lotId <= 3; lotId++) {
-                for (SlotEntity s : slots.findWithSectionByLotId(lotId)) {
-                    s.setStatus(SlotStatus.FREE);
-                    slots.save(s);
-                }
-            }
-        });
+        demoDataSeeder.resetDemoData();
     }
 
     @Test

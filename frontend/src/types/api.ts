@@ -362,6 +362,144 @@ export interface ReceiptDto {
   gatewayRef: string | null;
 }
 
+export interface HeatmapCell {
+  dayOfWeek: number;
+  hour: number;
+  avgOccupancyPct: number;
+  sampleCount: number;
+}
+
+export interface HeatmapResponse {
+  lotId: number;
+  timezone: string;
+  simulatedHistory: boolean;
+  cells: HeatmapCell[];
+}
+
+export interface SectionUtilisation {
+  sectionCode: string;
+  totalSlots: number;
+  occupiedSlots: number;
+  utilisationPct: number;
+  sessionCount: number;
+}
+
+export interface UtilisationResponse {
+  lotId: number;
+  simulatedHistory: boolean;
+  sections: SectionUtilisation[];
+}
+
+export interface DwellResponse {
+  lotId: number;
+  simulatedHistory: boolean;
+  avgDwellMinutes: number;
+  medianDwellMinutes: number;
+  minDwellMinutes: number;
+  maxDwellMinutes: number;
+  sessionCount: number;
+}
+
+export interface DailyRevenuePoint {
+  date: string;
+  revenuePaisa: number;
+  sessionCount: number;
+}
+
+export interface RevenueResponse {
+  lotId: number;
+  simulatedHistory: boolean;
+  totalRevenuePaisa: number;
+  daily: DailyRevenuePoint[];
+}
+
+export interface TopVisitor {
+  plate: string;
+  visitCount: number;
+}
+
+export interface RepeatVisitorResponse {
+  lotId: number;
+  simulatedHistory: boolean;
+  totalDistinctPlates: number;
+  repeatPlates: number;
+  repeatSharePct: number;
+  topVisitors: TopVisitor[];
+}
+
+export interface ForecastPoint {
+  targetAt: string;
+  dayOfWeek: number;
+  hour: number;
+  predictedOccupancyPct: number;
+}
+
+export interface ForecastResponse {
+  lotId: number;
+  simulatedHistory: boolean;
+  model: string;
+  maePct: number;
+  points: ForecastPoint[];
+}
+
+export interface AdminLotDto {
+  id: number;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  plateFormat: PlateFormat;
+  active: boolean;
+}
+
+export interface AdminSectionDto {
+  id: number;
+  lotId: number;
+  code: string;
+}
+
+export interface AdminSlotDto {
+  id: number;
+  sectionId: number;
+  sectionCode?: string;
+  label?: string;
+  number: number;
+  distanceRank: number;
+  status: SlotStatus;
+}
+
+export interface AdminTariffDto {
+  id: number;
+  lotId: number;
+  type: TariffType;
+  ratePaisa: number;
+  peakRatePaisa: number | null;
+  peakStart: string | null;
+  peakEnd: string | null;
+  graceMinutes: number;
+}
+
+export interface AdminUserDto {
+  id: number;
+  fullName: string;
+  email: string;
+  role: Role;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface AdminFlaggedPlateDto {
+  id: number;
+  plate: string;
+  reason: string;
+  active: boolean;
+}
+
+export interface DemoResetResponse {
+  reset: boolean;
+  message: string;
+}
+
 export interface SlotTopicChange {
   slotId: number;
   label: string;

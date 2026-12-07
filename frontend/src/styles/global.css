@@ -870,3 +870,37 @@ th {
   }
 }
 
+/* 7x24 Occupancy Heatmap */
+.heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-table th {
+  padding: 4px 6px;
+  text-align: center;
+  background: transparent;
+  font-size: 12px;
+}
+
+.heatmap-cell {
+  text-align: center;
+  padding: 6px 4px;
+  border-radius: 4px;
+  font-weight: 700;
+  min-width: 34px;
+  border: 1px solid var(--border-subtle);
+}
+
+.tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: var(--sp-2);
+}
+
+

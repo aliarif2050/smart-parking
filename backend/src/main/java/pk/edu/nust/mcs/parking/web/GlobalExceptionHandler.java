@@ -17,6 +17,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import pk.edu.nust.mcs.parking.domain.error.DuplicateResourceException;
 import pk.edu.nust.mcs.parking.domain.error.IllegalTransitionException;
 import pk.edu.nust.mcs.parking.domain.error.LotFullException;
@@ -79,9 +80,10 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    @ExceptionHandler({ResourceNotFoundException.class, NoResourceFoundException.class})
+    public ProblemDetail handleNotFound(Exception ex) {
+        String detail = ex instanceof ResourceNotFoundException ? ex.getMessage() : "Resource not found";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, detail);
         problem.setTitle("Not Found");
         problem.setType(URI.create("urn:smart-parking:problem:not-found"));
         return problem;

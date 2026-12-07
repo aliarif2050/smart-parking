@@ -1,12 +1,22 @@
 import type {
+  AdminFlaggedPlateDto,
+  AdminLotDto,
+  AdminSectionDto,
+  AdminSlotDto,
+  AdminTariffDto,
+  AdminUserDto,
   AlertItem,
   BookingDto,
   CreateBookingRequest,
+  DemoResetResponse,
   DriverSessionDto,
+  DwellResponse,
   EventExplanation,
+  ForecastResponse,
   GateEntryResponse,
   GateExitResponse,
   HealthResponse,
+  HeatmapResponse,
   LotAvailabilityResponse,
   LotSlotsResponse,
   LotSummary,
@@ -16,10 +26,17 @@ import type {
   PaymentMethod,
   PaymentOutcome,
   PaymentResponse,
+  PlateFormat,
   ProblemDetail,
   ReceiptDto,
   RelocateResponse,
+  RepeatVisitorResponse,
+  RevenueResponse,
+  Role,
+  SlotStatus,
+  TariffType,
   UserResponse,
+  UtilisationResponse,
 } from '../types/api';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -337,4 +354,239 @@ export const sessionsApi = {
 export const receiptsApi = {
   get: (receiptNo: string) =>
     apiRequest<ReceiptDto>(`/api/receipts/${encodeURIComponent(receiptNo)}`),
+};
+
+function buildQuery(params: Record<string, string | number | undefined | null>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') {
+      sp.set(k, String(v));
+    }
+  }
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+}
+
+export const analyticsApi = {
+  heatmap: (filters?: { lotId?: number; from?: string; to?: string }) =>
+    apiRequest<HeatmapResponse>(
+      `/api/admin/analytics/heatmap${buildQuery({
+        lotId: filters?.lotId,
+        from: filters?.from,
+        to: filters?.to,
+      })}`
+    ),
+  utilisation: (lotId?: number) =>
+    apiRequest<UtilisationResponse>(
+      `/api/admin/analytics/utilisation${buildQuery({ lotId })}`
+    ),
+  dwell: (filters?: { lotId?: number; from?: string; to?: string }) =>
+    apiRequest<DwellResponse>(
+      `/api/admin/analytics/dwell${buildQuery({
+        lotId: filters?.lotId,
+        from: filters?.from,
+        to: filters?.to,
+      })}`
+    ),
+  revenue: (filters?: { lotId?: number; days?: number }) =>
+    apiRequest<RevenueResponse>(
+      `/api/admin/analytics/revenue${buildQuery({
+        lotId: filters?.lotId,
+        days: filters?.days,
+      })}`
+    ),
+  repeat: (lotId?: number) =>
+    apiRequest<RepeatVisitorResponse>(
+      `/api/admin/analytics/repeat${buildQuery({ lotId })}`
+    ),
+  forecast: (filters?: { lotId?: number; horizonHours?: number }) =>
+    apiRequest<ForecastResponse>(
+      `/api/admin/analytics/forecast${buildQuery({
+        lotId: filters?.lotId,
+        horizonHours: filters?.horizonHours,
+      })}`
+    ),
+};
+
+export const reportsApi = {
+  sessionsCsvUrl: (filters?: { lotId?: number; from?: string; to?: string }) =>
+    `/api/admin/reports/sessions.csv${buildQuery({
+      lotId: filters?.lotId,
+      from: filters?.from,
+      to: filters?.to,
+    })}`,
+  fetchSessionsCsv: async (filters?: {
+    lotId?: number;
+    from?: string;
+    to?: string;
+  }): Promise<string> => {
+    const url = reportsApi.sessionsCsvUrl(filters);
+    const res = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'text/csv, application/problem+json' },
+    });
+    if (!res.ok) {
+      const problem = await parseProblem(res);
+      throw new ApiError(problem);
+    }
+    return res.text();
+  },
+};
+
+export const demoApi = {
+  reset: () =>
+    apiRequest<DemoResetResponse>('/api/demo/reset', {
+      method: 'POST',
+    }),
+};
+
+export const adminCrudApi = {
+  listLots: () => apiRequest<AdminLotDto[]>('/api/admin/lots'),
+  createLot: (payload: {
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    plateFormat: PlateFormat;
+    active: boolean;
+  }) =>
+    apiRequest<AdminLotDto>('/api/admin/lots', {
+      method: 'POST',
+      body: payload,
+    }),
+  updateLot: (
+    id: number,
+    payload: {
+      name: string;
+      address: string;
+      latitude: number;
+      longitude: number;
+      plateFormat: PlateFormat;
+      active: boolean;
+    }
+  ) =>
+    apiRequest<AdminLotDto>(`/api/admin/lots/${id}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+
+  listSections: (lotId?: number) =>
+    apiRequest<AdminSectionDto[]>(
+      `/api/admin/sections${buildQuery({ lotId })}`
+    ),
+  createSection: (payload: { lotId: number; code: string }) =>
+    apiRequest<AdminSectionDto>('/api/admin/sections', {
+      method: 'POST',
+      body: payload,
+    }),
+  deleteSection: (id: number) =>
+    apiRequest<void>(`/api/admin/sections/${id}`, {
+      method: 'DELETE',
+    }),
+
+  listSlots: (lotId?: number) =>
+    apiRequest<AdminSlotDto[]>(`/api/admin/slots${buildQuery({ lotId })}`),
+  createSlot: (payload: {
+    sectionId: number;
+    number: number;
+    distanceRank: number;
+    status?: SlotStatus;
+  }) =>
+    apiRequest<AdminSlotDto>('/api/admin/slots', {
+      method: 'POST',
+      body: payload,
+    }),
+  patchSlot: (
+    id: number,
+    payload: { status?: SlotStatus; distanceRank?: number }
+  ) =>
+    apiRequest<AdminSlotDto>(`/api/admin/slots/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+
+  listTariffs: (lotId?: number) =>
+    apiRequest<AdminTariffDto[]>(
+      `/api/admin/tariffs${buildQuery({ lotId })}`
+    ),
+  createTariff: (payload: {
+    lotId: number;
+    type: TariffType;
+    ratePaisa: number;
+    peakRatePaisa: number | null;
+    peakStart: string | null;
+    peakEnd: string | null;
+    graceMinutes: number;
+  }) =>
+    apiRequest<AdminTariffDto>('/api/admin/tariffs', {
+      method: 'POST',
+      body: payload,
+    }),
+  updateTariff: (
+    id: number,
+    payload: {
+      lotId: number;
+      type: TariffType;
+      ratePaisa: number;
+      peakRatePaisa: number | null;
+      peakStart: string | null;
+      peakEnd: string | null;
+      graceMinutes: number;
+    }
+  ) =>
+    apiRequest<AdminTariffDto>(`/api/admin/tariffs/${id}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+
+  listUsers: () => apiRequest<AdminUserDto[]>('/api/admin/users'),
+  createUser: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: Role;
+    enabled: boolean;
+  }) =>
+    apiRequest<AdminUserDto>('/api/admin/users', {
+      method: 'POST',
+      body: payload,
+    }),
+  patchUser: (
+    id: number,
+    payload: {
+      fullName?: string;
+      role?: Role;
+      enabled?: boolean;
+      password?: string;
+    }
+  ) =>
+    apiRequest<AdminUserDto>(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+
+  listFlaggedPlates: () =>
+    apiRequest<AdminFlaggedPlateDto[]>('/api/admin/flagged-plates'),
+  createFlaggedPlate: (payload: {
+    plate: string;
+    reason: string;
+    active: boolean;
+  }) =>
+    apiRequest<AdminFlaggedPlateDto>('/api/admin/flagged-plates', {
+      method: 'POST',
+      body: payload,
+    }),
+  patchFlaggedPlate: (
+    id: number,
+    payload: { reason?: string; active?: boolean }
+  ) =>
+    apiRequest<AdminFlaggedPlateDto>(`/api/admin/flagged-plates/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  deleteFlaggedPlate: (id: number) =>
+    apiRequest<void>(`/api/admin/flagged-plates/${id}`, {
+      method: 'DELETE',
+    }),
 };

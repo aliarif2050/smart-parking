@@ -33,6 +33,7 @@ import pk.edu.nust.mcs.parking.infrastructure.persistence.BookingRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.DecisionEventRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.ParkingSessionEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.ParkingSessionRepository;
+import pk.edu.nust.mcs.parking.infrastructure.persistence.PaymentEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.PaymentRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.ReceiptRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.SlotEntity;
@@ -40,6 +41,7 @@ import pk.edu.nust.mcs.parking.infrastructure.persistence.SlotRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.UserEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.UserRepository;
 import pk.edu.nust.mcs.parking.infrastructure.security.UserPrincipal;
+import pk.edu.nust.mcs.parking.infrastructure.seed.DemoDataSeeder;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -95,22 +97,12 @@ class M4BookingAndBillingIntegrationTest {
                 entity.getPasswordHash(), entity.getRole(), entity.isEnabled());
     }
 
+    @Autowired
+    private DemoDataSeeder demoDataSeeder;
+
     @AfterEach
     void cleanUp() {
-        tx.executeWithoutResult(status -> {
-            receipts.deleteAll();
-            payments.deleteAll();
-            alerts.deleteAll();
-            decisionEvents.deleteAll();
-            sessions.deleteAll();
-            bookings.deleteAll();
-            for (long lotId = 1; lotId <= 3; lotId++) {
-                for (SlotEntity s : slots.findWithSectionByLotId(lotId)) {
-                    s.setStatus(SlotStatus.FREE);
-                    slots.save(s);
-                }
-            }
-        });
+        demoDataSeeder.resetDemoData();
     }
 
     @Test
@@ -303,8 +295,9 @@ class M4BookingAndBillingIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.receiptNo").value(receiptNo));
 
-        assertThat(payments.findBySessionIdInAndStatus(List.of(sessionId), "SUCCEEDED")).hasSize(1);
-        assertThat(receipts.count()).isEqualTo(1);
+        List<PaymentEntity> succeeded = payments.findBySessionIdInAndStatus(List.of(sessionId), "SUCCEEDED");
+        assertThat(succeeded).hasSize(1);
+        assertThat(receipts.findByPaymentIdIn(succeeded.stream().map(PaymentEntity::getId).toList())).hasSize(1);
 
         // Receipt endpoint + Classic Java UI views
         mockMvc.perform(get("/api/receipts/{no}", receiptNo).with(user(driver)))

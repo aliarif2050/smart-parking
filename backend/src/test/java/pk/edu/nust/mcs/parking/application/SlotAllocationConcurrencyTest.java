@@ -18,12 +18,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import pk.edu.nust.mcs.parking.domain.alert.AlertType;
 import pk.edu.nust.mcs.parking.domain.error.LotFullException;
 import pk.edu.nust.mcs.parking.domain.plate.PlateNumber;
+import pk.edu.nust.mcs.parking.domain.session.SessionStatus;
 import pk.edu.nust.mcs.parking.domain.slot.SlotStatus;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.AlertRepository;
-import pk.edu.nust.mcs.parking.infrastructure.persistence.DecisionEventRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.ParkingSessionRepository;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.SlotEntity;
 import pk.edu.nust.mcs.parking.infrastructure.persistence.SlotRepository;
+import pk.edu.nust.mcs.parking.infrastructure.seed.DemoDataSeeder;
 
 @SpringBootTest
 @ActiveProfiles("demo")
@@ -42,22 +43,14 @@ class SlotAllocationConcurrencyTest {
     private AlertRepository alerts;
 
     @Autowired
-    private DecisionEventRepository decisionEvents;
+    private DemoDataSeeder demoDataSeeder;
 
     @Autowired
     private TransactionTemplate tx;
 
     @AfterEach
     void cleanUp() {
-        tx.executeWithoutResult(status -> {
-            alerts.deleteAll();
-            decisionEvents.deleteAll();
-            sessions.deleteAll();
-            for (SlotEntity s : slots.findWithSectionByLotId(3L)) {
-                s.setStatus(SlotStatus.FREE);
-                slots.save(s);
-            }
-        });
+        demoDataSeeder.resetDemoData();
     }
 
     @Test
@@ -115,7 +108,7 @@ class SlotAllocationConcurrencyTest {
         assertThat(successes.get()).isEqualTo(1);
         assertThat(lotFullRejections.get()).isEqualTo(19);
         assertThat(slots.countBySectionLotIdAndStatus(targetLotId, SlotStatus.FREE)).isZero();
-        assertThat(sessions.findAll()).hasSize(1);
+        assertThat(sessions.findByLotIdAndStatusOrderByEntryAtAscIdAsc(targetLotId, SessionStatus.ACTIVE)).hasSize(1);
         assertThat(alerts.findAll().stream()
                 .filter(a -> a.getLotId().equals(targetLotId) && a.getType() == AlertType.LOT_FULL))
                 .hasSize(1);

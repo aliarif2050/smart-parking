@@ -45,4 +45,8 @@ public interface SlotRepository extends JpaRepository<SlotEntity, Long> {
     Optional<SlotEntity> findByIdForUpdate(@Param("slotId") Long slotId);
 
     long countBySectionLotIdAndStatus(Long lotId, SlotStatus status);
+
+    boolean existsBySectionIdAndNumber(Long sectionId, int number);
+
+    boolean existsBySectionId(Long sectionId);
 }

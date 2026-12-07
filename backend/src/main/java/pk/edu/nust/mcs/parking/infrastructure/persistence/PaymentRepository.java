@@ -1,5 +1,6 @@
 package pk.edu.nust.mcs.parking.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -15,4 +16,6 @@ public interface PaymentRepository extends JpaRepository<PaymentEntity, Long> {
     Optional<PaymentEntity> findFirstBySessionIdAndStatusOrderByIdDesc(Long sessionId, String status);
 
     List<PaymentEntity> findBySessionIdInAndStatus(Collection<Long> sessionIds, String status);
+
+    List<PaymentEntity> findByStatusAndPaidAtGreaterThanEqualOrderByPaidAtAsc(String status, Instant from);
 }

@@ -9,7 +9,7 @@ Regenerate from `backend/`:
 java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 ```
 
-**Required §6.2 tags covered:** 30 / 30 (**Total indexed occurrences:** 212)
+**Required §6.2 tags covered:** 30 / 30 (**Total indexed occurrences:** 214)
 
 ## Concept Tag Summary (§6.2)
 
@@ -28,7 +28,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `CAST-CHECKED` | 1 | COVERED |
 | `BOXING` | 3 | COVERED |
 | `PARSE` | 2 | COVERED |
-| `REUSE` | 9 | COVERED |
+| `REUSE` | 10 | COVERED |
 | `GENERICS` | 3 | COVERED |
 | `INHERIT` | 1 | COVERED |
 | `POLY` | 8 | COVERED |
@@ -39,7 +39,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `COMPARE` | 4 | COVERED |
 | `EXC-CHECKED` | 2 | COVERED |
 | `EXC-UNCHECKED` | 5 | COVERED |
-| `TRY-RES` | 4 | COVERED |
+| `TRY-RES` | 5 | COVERED |
 | `OPTIONAL` | 5 | COVERED |
 | `STREAMS` | 9 | COVERED |
 | `CONCURRENCY` | 5 | COVERED |
@@ -205,6 +205,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `REP-EXPOSURE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 33 | ArrayRealVector owns its own copy so mutating caller's array has no effect |
 | `REP-EXPOSURE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 51 | copy=true isolates internal ArrayRealVector storage from caller array |
 | `REP-EXPOSURE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 98 | toArray allocates a fresh copy |
+| `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/ReportService.java` | 78 | Apache Commons CSV handles RFC 4180 quoting; CsvFormulaSanitizer prevents formula injection |
 | `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/auth/AuthService.java` | 53 | Spring Security BCryptPasswordEncoder handles salting and hashing |
 | `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/OccupancyForecaster.java` | 131 | Commons Math Mean.evaluate computes weighted arithmetic mean |
 | `REUSE` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/OccupancyForecaster.java` | 165 | Commons Math Mean computes arithmetic mean of absolute errors |
@@ -249,7 +250,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `SPEC` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/PlateVoter.java` | 46 | explicit multi-frame plate voting contract (ties go to guard) |
 | `SPEC` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleFingerprint.java` | 71 | explicit similarity contract across matching model dimensions |
 | `SPEC` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleMatcher.java` | 30 | explicit re-ID matching contract |
-| `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/AlertService.java` | 114 | filter alerts by optional query criteria and map to DTO views |
+| `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/AlertService.java` | 124 | filter alerts by optional query criteria and map to DTO views |
 | `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/CsvFormulaSanitizer.java` | 35 | applies formula sanitization uniformly across an entire CSV row |
 | `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/analytics/OccupancyForecaster.java` | 95 | filter matching weekday-hour samples within 8-week window and average per week |
 | `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/occupancy/RelocationResolver.java` | 124 | collect candidate session IDs for guard fallback display |
@@ -258,6 +259,7 @@ java -cp target\classes pk.edu.nust.mcs.parking.tools.ConceptIndexer
 | `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/PageResult.java` | 58 | transforms page elements declaratively |
 | `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/PlateVoter.java` | 61 | rank distinct candidate plates by summed confidence |
 | `STREAMS` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/vision/VehicleMatcher.java` | 72 | score and rank candidates deterministically |
+| `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/application/ReportService.java` | 79 | ensures CSVPrinter and writer flush and close cleanly |
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/TruthCsvReader.java` | 49 | ensures file reader always closes even when parsing fails |
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/domain/util/TruthCsvReader.java` | 67 | parser closes cleanly on both normal completion and parse errors |
 | `TRY-RES` | `backend/src/main/java/pk/edu/nust/mcs/parking/infrastructure/inference/HttpPlateRecognizer.java` | 121 | ensures ByteArrayOutputStream closes deterministically even on unexpected errors |

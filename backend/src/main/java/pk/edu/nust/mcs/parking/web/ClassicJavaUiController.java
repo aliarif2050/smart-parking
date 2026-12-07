@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pk.edu.nust.mcs.parking.application.AlertService;
+import pk.edu.nust.mcs.parking.application.AnalyticsService;
 import pk.edu.nust.mcs.parking.application.BillingService;
 import pk.edu.nust.mcs.parking.application.BillingService.PaymentView;
 import pk.edu.nust.mcs.parking.application.BookingService;
@@ -57,6 +58,7 @@ public class ClassicJavaUiController {
     private final ExitService exitService;
     private final SlotService slotService;
     private final AlertService alertService;
+    private final AnalyticsService analyticsService;
     private final ExplanationService explanationService;
     private final BookingService bookingService;
     private final BillingService billingService;
@@ -69,6 +71,7 @@ public class ClassicJavaUiController {
             ExitService exitService,
             SlotService slotService,
             AlertService alertService,
+            AnalyticsService analyticsService,
             ExplanationService explanationService,
             BookingService bookingService,
             BillingService billingService,
@@ -79,6 +82,7 @@ public class ClassicJavaUiController {
         this.exitService = exitService;
         this.slotService = slotService;
         this.alertService = alertService;
+        this.analyticsService = analyticsService;
         this.explanationService = explanationService;
         this.bookingService = bookingService;
         this.billingService = billingService;
@@ -417,6 +421,42 @@ public class ClassicJavaUiController {
         model.addAttribute("user", principal);
         model.addAttribute("receipt", billingService.getReceipt(no, principal));
         return "classic-receipt";
+    }
+
+    @GetMapping("/admin")
+    public String admin(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(defaultValue = "1") long lotId,
+            Model model) {
+        requireAdmin(principal);
+        model.addAttribute("user", principal);
+        model.addAttribute("lots", lotQueryService.listLots());
+        model.addAttribute("lotId", lotId);
+        model.addAttribute("dwell", analyticsService.buildDwell(lotId, null, null));
+        model.addAttribute("revenue", analyticsService.buildRevenue(lotId, 30));
+        model.addAttribute("repeat", analyticsService.buildRepeatVisitors(lotId));
+        model.addAttribute("forecast", analyticsService.buildForecast(lotId, 24));
+        model.addAttribute("utilisation", analyticsService.buildUtilisation(lotId));
+        model.addAttribute("alerts", alertService.listAlerts(lotId, null, null));
+        return "classic-admin";
+    }
+
+    @PostMapping("/admin/alerts/{id}/ack")
+    public String adminAckAlert(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long id,
+            @RequestParam(defaultValue = "1") long lotId,
+            RedirectAttributes redirect) {
+        requireAdmin(principal);
+        alertService.acknowledge(id, principal.getId());
+        redirect.addFlashAttribute("statusMessage", "Acknowledged alert #" + id);
+        return "redirect:/classic/admin?lotId=" + lotId;
+    }
+
+    private static void requireAdmin(UserPrincipal principal) {
+        if (principal == null || principal.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException("Admin role required");
+        }
     }
 
     private static void requireDriver(UserPrincipal principal) {

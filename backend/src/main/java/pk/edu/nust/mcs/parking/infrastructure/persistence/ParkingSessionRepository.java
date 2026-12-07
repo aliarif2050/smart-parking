@@ -1,5 +1,6 @@
 package pk.edu.nust.mcs.parking.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -39,4 +40,12 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSessionEn
     List<ParkingSessionEntity> findByBookingIdInOrderByEntryAtDescIdDesc(Collection<Long> bookingIds);
 
     List<ParkingSessionEntity> findByPlateInOrderByEntryAtDescIdDesc(Collection<String> plates);
+
+    long countByStatus(SessionStatus status);
+
+    List<ParkingSessionEntity> findByStatusAndEntryAtLessThanEqual(SessionStatus status, Instant cutoff);
+
+    List<ParkingSessionEntity> findByLotIdOrderByEntryAtAscIdAsc(Long lotId);
+
+    List<ParkingSessionEntity> findAllByOrderByEntryAtAscIdAsc();
 }
