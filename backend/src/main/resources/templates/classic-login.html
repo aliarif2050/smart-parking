@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking - Java UI Login</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 420px; color: #111827; font-size: 16px; }
+        .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1.5rem; }
+        label { display: block; margin-top: 1rem; font-weight: 600; }
+        input { width: 100%; padding: 0.6rem; margin-top: 0.25rem; box-sizing: border-box; font-size: 16px; }
+        button { margin-top: 1.25rem; width: 100%; padding: 0.7rem; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; }
+        .error { color: #b91c1c; margin-top: 0.75rem; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Smart Parking (Java UI)</h1>
+    <p th:if="${param.error}" class="error">Invalid email or password.</p>
+    <p th:if="${param.logout}">You have been signed out.</p>
+    <form method="post" th:action="@{/classic/login}">
+        <label for="username">Email</label>
+        <input id="username" name="username" type="email" required autocomplete="username">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+        <button type="submit">Sign In</button>
+    </form>
+</div>
+</body>
+</html>

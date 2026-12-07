@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking - Java UI</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 720px; color: #111827; font-size: 16px; }
+        .bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.75rem; }
+        button { padding: 0.5rem 1rem; background: #1d4ed8; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; }
+    </style>
+</head>
+<body>
+<div class="bar">
+    <h1>Smart City Parking (Java UI)</h1>
+    <form th:if="${user != null}" method="post" th:action="@{/classic/logout}">
+        <button type="submit">Sign Out</button>
+    </form>
+</div>
+<div th:if="${user != null}">
+    <p>Signed in as <strong th:text="${user.fullName}">User</strong> (<span th:text="${user.role}">ROLE</span>)</p>
+</div>
+<div th:if="${user == null}">
+    <p>Not signed in. <a th:href="@{/classic/login}">Sign in</a></p>
+</div>
+</body>
+</html>
