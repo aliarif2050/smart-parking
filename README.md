@@ -266,7 +266,7 @@ All **30 / 30** SC syllabus concepts are explicitly annotated inline in Java com
 
 ### Instructor Quick Start (Windows PowerShell)
 
-Open PowerShell in the parent directory where you want the checkout. The repository can live on any drive.
+Open PowerShell in the parent directory where you want the checkout. The repository can live on any drive. On Windows, choose a short parent path if Git reports `Filename too long` for Java source files.
 
 ```powershell
 git clone https://github.com/anonymus10k987/smart-parking.git
@@ -348,12 +348,26 @@ From the repository root, diagnose an older checkout:
 git ls-files --eol docs/contracts/sample_results docs/JAVA_CONCEPTS.md
 ```
 
-Each protected file should show `i/lf` for the index, `w/lf` for the working copy, and `attr/text eol=lf`. If the working copy shows `w/crlf`, first update to a revision with the root `.gitattributes`. Review both staged and unstaged changes to these paths, and leave any file with edits you want to keep alone. For files you have confirmed contain only unwanted CRLF conversion, the following commands re-create just the listed files from the index. Omit any file you are editing.
+Each protected file should show `i/lf` for the index, `w/lf` for the working copy, and `attr/text eol=lf`. If the working copy shows `w/crlf` or `w/mixed`, first update to a revision with the root `.gitattributes`. Review the staged and unstaged diffs for these paths before repairing them.
 
 ```powershell
 git diff --cached -- docs/contracts/sample_results docs/JAVA_CONCEPTS.md
 git diff -- docs/contracts/sample_results docs/JAVA_CONCEPTS.md
-git checkout-index --force -- docs/JAVA_CONCEPTS.md docs/contracts/sample_results/job.json docs/contracts/sample_results/manifest.json docs/contracts/sample_results/fingerprints.jsonl docs/contracts/sample_results/occupancy.jsonl docs/contracts/sample_results/plate_reads.jsonl
+```
+
+If the listed files contain only unwanted CRLF conversion, run this from the repository root. It replaces CRLF in the protected working-copy files and does not write to Git's index. Leave out any files you are actively editing.
+
+```powershell
+$paths = git ls-files -- docs/contracts/sample_results docs/JAVA_CONCEPTS.md
+$utf8 = [System.Text.UTF8Encoding]::new($false, $true)
+foreach ($path in $paths) {
+    $file = (Resolve-Path -LiteralPath $path).Path
+    $text = $utf8.GetString([System.IO.File]::ReadAllBytes($file))
+    $lfText = $text.Replace("`r`n", "`n")
+    if ($text -cne $lfText) {
+        [System.IO.File]::WriteAllBytes($file, $utf8.GetBytes($lfText))
+    }
+}
 git ls-files --eol docs/contracts/sample_results docs/JAVA_CONCEPTS.md
 ```
 

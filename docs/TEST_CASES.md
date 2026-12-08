@@ -118,5 +118,8 @@ The root `.gitattributes` now enforces LF for those paths. After restoring LF lo
 |---|---:|---:|---:|---:|
 | Targeted run of `VisionImportAndReplayIntegrationTest`, `ConceptTagsTest`, and `M6VisionMediaAndSpaTest` | 8 | 0 | 0 | 0 |
 | `.\mvnw.cmd -B clean verify` (30 existing Surefire XML reports) | 103 | 0 | 0 | 0 |
+| `.\mvnw.cmd -B clean verify` (fresh Windows clone, commit `26a0e98`) | 103 | 0 | 0 | 0 |
 
-Both runs reported `BUILD SUCCESS`. The local JaCoCo XML recorded 4,846/5,713 lines (84.82%) and 1,598/2,501 branches (63.89%). Java integration tests used H2 in PostgreSQL compatibility mode.
+All three runs reported `BUILD SUCCESS`. The local and fresh-clone JaCoCo XML reports each recorded 4,846/5,713 lines (84.82%) and 1,598/2,501 branches (63.89%). Java integration tests used H2 in PostgreSQL compatibility mode.
+
+The successful fresh clone used a short Windows path with a space in the checkout directory and set repository-local `core.autocrlf=true` before checkout. All six protected files showed `i/lf` and `w/lf`, all three fixture hashes matched, and both `ConceptTagsTest` tests passed. The packaged demo returned HTTP 200 for `/api/health` with assertions enabled and simulated vision, served the React home page and the Thymeleaf login, and shut down cleanly. A first attempt under a deep directory exceeded Windows' path-length limit, so the build was repeated in a shorter checkout.
