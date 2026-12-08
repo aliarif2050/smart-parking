@@ -10,23 +10,23 @@ participant GateController
 participant ExitService
 participant PlateMatcher
 participant ParkingSessionRepository
-participant BillingService
 participant TariffPolicy
-participant PaymentController
+participant SlotService
+participant BillingController
+participant BillingService
 participant PaymentRepository
 participant "PaymentGateway\n<<port>>" as PaymentGateway
 participant ReceiptRepository
-participant SlotRepository
 participant "EventPublisher\n<<port>>" as EventPublisher
 
 == Gate Exit & Fee Calculation ==
-User -> GateController : POST /api/gates/{gateId}/exit (image or plate/QR)
+User -> GateController : POST /api/gates/{gateId}/exit (or /exit/manual)
 activate GateController
-GateController -> ExitService : exit(gateId, frameOrCode)
+GateController -> ExitService : exitByCamera(gateId, frame) / exitManual(...)
 activate ExitService
 
-ExitService -> ParkingSessionRepository : findActiveInLot(lotId)
-ExitService -> PlateMatcher : match(readPlate, openPlates)
+ExitService -> ParkingSessionRepository : findByLotIdAndStatusOrderByEntryAtAscIdAsc(lotId, ACTIVE)
+ExitService -> PlateMatcher : match(readPlate, activePlates)
 note right of PlateMatcher
   Exact match wins; else
   Levenshtein <= 1 with
@@ -35,26 +35,23 @@ end note
 
 alt Ambiguous (2+ fuzzy candidates)
   PlateMatcher --> ExitService : Ambiguous(candidates)
-  ExitService --> GateController : AskGuard(candidates)
-  GateController --> User : Prompt Guard to choose session
+  ExitService --> GateController : ExitCameraOutcome("AMBIGUOUS", candidates)
+  GateController --> User : 200 OK (Prompt Guard to choose sessionId)
 else Matched (or QR ticketCode found)
   PlateMatcher --> ExitService : Matched(plate, exact)
-  ExitService -> BillingService : calculateFee(session, exitAt)
-  activate BillingService
-  BillingService -> TariffPolicy : feeFor(session.entryAt, exitAt)
-  TariffPolicy --> BillingService : fee: Money (long paisa)
-  deactivate BillingService
+  ExitService -> TariffPolicy : feeFor(session.entryAt, exitAt)
+  TariffPolicy --> ExitService : fee: Money (long paisa)
 
-  ExitService -> ParkingSessionRepository : transitionTo(AWAITING_PAYMENT, fee, exitAt)
+  ExitService -> ParkingSessionRepository : beginExit(exitAt, fee) -> AWAITING_PAYMENT
 
   alt Fee == Money.ZERO (within 10-min grace period)
     ExitService -> ParkingSessionRepository : transitionTo(CLOSED)
-    ExitService -> SlotRepository : updateStatus(slotId, FREE)
-    ExitService -> EventPublisher : publish(VehicleExited)
-    ExitService --> GateController : ExitResponse(CLOSED, Rs 0.00, openBarrier=true)
+    ExitService -> SlotService : releaseSlotForExit(lotId, slotId, sessionId)
+    ExitService -> EventPublisher : publish(VehicleExited) & publishGateDisplay("EXIT_OPEN")
+    ExitService --> GateController : ExitCameraOutcome("CLOSED", fee=0, barrierOpen=true)
     GateController --> User : 200 OK (Barrier opens immediately)
   else Fee > 0
-    ExitService --> GateController : ExitResponse(AWAITING_PAYMENT, fee, openBarrier=false)
+    ExitService --> GateController : ExitCameraOutcome("AWAITING_PAYMENT", fee, barrierOpen=false)
     GateController --> User : 200 OK (Payment required)
   end
 end
@@ -62,38 +59,38 @@ deactivate ExitService
 deactivate GateController
 
 == Payment & Receipt ==
-User -> PaymentController : POST /api/sessions/{id}/payments (method, idempotencyKey)
-activate PaymentController
-PaymentController -> BillingService : processPayment(sessionId, method, idempotencyKey)
+User -> BillingController : POST /api/sessions/{id}/payments (method, outcome, idempotencyKey)
+activate BillingController
+BillingController -> BillingService : processPayment(sessionId, caller, method, outcome, idempotencyKey)
 activate BillingService
 
-BillingService -> PaymentRepository : findByIdempotencyKey(idempotencyKey)
+BillingService -> PaymentRepository : findByIdempotencyKey(trimmedKey)
 alt Duplicate idempotencyKey
   PaymentRepository --> BillingService : Optional.of(existingPayment)
-  BillingService --> PaymentController : Return existing Payment + Receipt
-  PaymentController --> User : 200 OK (Idempotent; no double charge)
+  BillingService --> BillingController : Return existing PaymentView + ReceiptNo
+  BillingController --> User : 200 OK (Idempotent; no double charge)
 else New payment request
-  BillingService -> PaymentGateway : charge(sessionId, fee, method, idempotencyKey)
+  BillingService -> PaymentGateway : charge(sessionId, fee, method, outcome, key)
   activate PaymentGateway
 
   alt Gateway Declined or Timeout
-    PaymentGateway --> BillingService : GatewayResponse(DECLINED / TIMEOUT)
+    PaymentGateway --> BillingService : GatewayResponse("DECLINED" / "TIMEOUT", ...)
     deactivate PaymentGateway
-    BillingService -> PaymentRepository : save(Payment [DECLINED])
-    BillingService --> PaymentController : PaymentDeclinedResponse (barrier remains CLOSED)
-    PaymentController --> User : 200 OK (status=DECLINED, barrierOpen=false; retry enabled)
+    BillingService -> PaymentRepository : save(PaymentEntity [DECLINED / TIMEOUT])
+    BillingService --> BillingController : PaymentView(barrierOpen=false, sessionStatus=AWAITING_PAYMENT)
+    BillingController --> User : 200 OK (status=DECLINED; barrier stays closed; retry enabled)
   else Gateway Approved (SUCCEEDED)
-    PaymentGateway --> BillingService : GatewayResponse(SUCCEEDED, gatewayRef)
-    BillingService -> PaymentRepository : save(Payment [SUCCEEDED])
-    BillingService -> ReceiptRepository : save(Receipt [receiptNo])
+    PaymentGateway --> BillingService : GatewayResponse("SUCCEEDED", gatewayRef, msg)
+    BillingService -> PaymentRepository : save(PaymentEntity [SUCCEEDED])
+    BillingService -> ReceiptRepository : save(ReceiptEntity [RCP-yyyyMMdd-id])
     BillingService -> ParkingSessionRepository : transitionTo(CLOSED)
-    BillingService -> SlotRepository : updateStatus(slotId, FREE)
-    BillingService -> EventPublisher : publish(VehicleExited)
-    BillingService --> PaymentController : PaymentResponse + Receipt
-    PaymentController --> User : 200 OK + Printable Receipt + Open Barrier
+    BillingService -> SlotService : releaseSlotForExit(lotId, slotToFreeId, sessionId)
+    BillingService -> EventPublisher : publish(VehicleExited) & publishGateDisplay("EXIT_OPEN")
+    BillingService --> BillingController : PaymentView(barrierOpen=true, status=SUCCEEDED, receiptNo)
+    BillingController --> User : 200 OK + Printable Receipt + Open Barrier
   end
 end
 
 deactivate BillingService
-deactivate PaymentController
+deactivate BillingController
 @enduml

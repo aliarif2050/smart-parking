@@ -6,85 +6,94 @@ autonumber
 title Vision Pipeline: Job Export, Offline Colab Processing, Safe Import & Synchronised Replay
 
 actor Administrator
-participant "VisionController\n(/api/vision, /api/replay-runs)" as Controller
+participant "VisionController\n& ReplayController" as Controller
 participant VisionJobService
 participant JobPackager
-participant "Google Colab\n(vision_batch.ipynb)" as Colab
+participant "Google Colab\n(vision_core.py)" as Colab
 participant VisionImportService
 participant ResultsArchive
 participant JsonLinesReader
+participant MediaStore
 participant ReplayEngine
 participant ScenarioClock
-participant "Domain Services\n(Entry / Slot / Exit)" as Services
+participant "Services\n(Entry/Slot/Exit)" as Services
 participant "EventPublisher\n(STOMP)" as Publisher
+participant MediaController
 
 == 1. Job Setup & Export (Vision Lab) ==
 Administrator -> Controller : POST /api/vision/jobs\nPOST .../clips & PUT .../clips/{key}/slots
-Controller -> VisionJobService : save clips & normalized slot polygons [0..1]
+Controller -> VisionJobService : save clips & convex [0..1] slot polygons
 Administrator -> Controller : GET /api/vision/jobs/{id}/package
 activate Controller
 Controller -> VisionJobService : exportPackage(id)
-VisionJobService -> JobPackager : write job.json (schema_version=1) + clips/*.mp4
-JobPackager --> VisionJobService : job_<id>.zip
+VisionJobService -> JobPackager : buildZip(jobKey, clips) [schema_version=1]
+JobPackager --> VisionJobService : job_<jobKey>.zip
 VisionJobService -> VisionJobService : status = EXPORTED
-Controller --> Administrator : Download job_<id>.zip
+Controller --> Administrator : 200 OK (application/zip)
 deactivate Controller
 
 == 2. Offline GPU Batch Processing ==
-Administrator -> Colab : Upload job_<id>.zip manually
+Administrator -> Colab : Upload job_<jobKey>.zip manually
 activate Colab
-Colab -> Colab : RF-DETR (vehicles & plates) + PaddleOCR\n+ vehicle-reid-0001 (ONNX) + ffmpeg H.264
-Colab -> Colab : Generate plate_reads.jsonl, fingerprints.jsonl,\noccupancy.jsonl & manifest.json (SHA-256)
-Colab --> Administrator : Download results_<id>.zip manually
+Colab -> Colab : run_job(): process_gate(), process_lot() (5-frame cap),\nto_browser_mp4() (libx264/yuv420p/+faststart)
+Colab -> Colab : Write plate_reads.jsonl, fingerprints.jsonl,\noccupancy.jsonl & manifest.json (SHA-256)
+Colab --> Administrator : Download results_<jobKey>.zip manually
 deactivate Colab
 
 == 3. Safe Import & Checksum Verification ==
-Administrator -> Controller : POST /api/vision/jobs/{id}/results (results_<id>.zip)
+Administrator -> Controller : POST /api/vision/jobs/{id}/results (results_<jobKey>.zip)
 activate Controller
-Controller -> VisionImportService : importResults(id, zipStream)
+Controller -> VisionImportService : importResults(id, zipStream, sizeBytes)
 activate VisionImportService
 
-VisionImportService -> ResultsArchive : unpack(zipStream, tempDir)
+opt Job already READY & upload SHA-256 matches (TC-32)
+  VisionImportService --> Controller : ImportResult(idempotent=true, READY)
+end
+
+VisionImportService -> ResultsArchive : unpack(in, unpackDir)
 note right of ResultsArchive
-  Blocks Zip Slip (..), > 5000 files,
-  and archives > 500 MB
+  Blocks Zip Slip (..), backslashes,
+  > 5000 files, and archives > 500 MB (TC-33)
 end note
 
-VisionImportService -> VisionImportService : verify schema_version==1, job_id,\ncounts, no unlisted files, SHA-256
-VisionImportService -> JsonLinesReader : parse plate_reads, fingerprints, occupancy
+VisionImportService -> VisionImportService : verify schema_version==1, job_id,\ncounts, no unlisted files, SHA-256 (TC-34..35)
+VisionImportService -> JsonLinesReader : read(plate_reads, fingerprints, occupancy)
 
-alt Archive unsafe, checksum mismatch, schema != 1, or bad JSONL (TC-33..35)
-  VisionImportService -> VisionImportService : delete tempDir; status = FAILED
-  VisionImportService -->> Controller : ValidationReport / IOException
-  Controller --> Administrator : 400 / 409 ProblemDetail + failure reason
-else Valid archive (idempotent single TX; TC-31, TC-32)
-  VisionImportService -> VisionImportService : persist reads, fingerprints, occupancy;\nstatus = READY
-  VisionImportService --> Controller : ImportReport(READY, counts)
-  Controller --> Administrator : 200 OK (ImportReport)
+alt Archive unsafe, checksum mismatch, schema != 1, or bad JSONL
+  VisionImportService -> MediaStore : deleteDirectoryQuietly(stagingDir)
+  VisionImportService -> VisionImportService : markFailed(jobId, reason)
+  VisionImportService -->> Controller : IllegalArgumentException / IllegalTransitionException
+  Controller --> Administrator : 400 / 409 ProblemDetail + failureReason
+else Valid archive (TC-31)
+  VisionImportService -> MediaStore : storeImportedFile(jobKey, crops & video)
+  VisionImportService -> VisionImportService : persistReadyImport() -> status = READY
+  VisionImportService --> Controller : ImportResult(READY, counts, versions)
+  Controller --> Administrator : 200 OK (ImportResult)
 end
 deactivate VisionImportService
 deactivate Controller
 
 == 4. Synchronised Replay to Live Monitor ==
-Administrator -> Controller : POST /api/replay-runs (jobId)
-Controller -> ReplayEngine : start(jobId)
+Administrator -> Controller : POST /api/replay-runs (jobId, speed)
+Controller -> ReplayEngine : start(jobId, speed)
 activate ReplayEngine
-ReplayEngine -> ReplayEngine : sort clips by scenarioStart on replay thread
+ReplayEngine -> ReplayEngine : buildReplayPlan() sorted by scenarioStart + t_ms
 
-loop Every 500 ms & per observation (t_ms)
-  ReplayEngine -> ScenarioClock : advanceTo(clip.scenarioStart + t_ms)
-  ReplayEngine -> Services : invoke EntryService / SlotService / ExitService
-  note right of Services
-    Same services as live/manual paths:
-    no separate demo business logic
+loop RunCoordinator thread: 500 ms ticks & sorted steps
+  ReplayEngine -> ScenarioClock : advanceTo(step.eventTime)
+  note right of ScenarioClock
+    Thread-bound via
+    ScenarioClock.bindCurrentThread()
+    and ReplayContext.open()
   end note
-  Services -> Publisher : publish(ParkingEvent) -> /topic/lots/{id}/slots, /topic/alerts
-  ReplayEngine -> Publisher : publish(ReplayTick) -> /topic/replay/{runId}
+  ReplayEngine -> Services : invoke EntryService / SlotService / ExitService
+  Services -> Publisher : publishSlotUpdate / publishGateDisplay / publishAlert
+  ReplayEngine -> Publisher : publishReplayTick(ReplayTickUpdate) -> /topic/replay/{runId}
   Publisher --> Administrator : STOMP frame ({clip, positionMs, speed, state, scenarioTime})
 end
 
-Administrator -> Controller : GET /media/{jobId}/video/{clip}.mp4 (HTTP Range)
-Controller --> Administrator : 206 Partial Content (browser syncs within 400 ms)
+Administrator -> MediaController : GET /media/{jobKey}/video/{clip}.mp4 (Range header)
+MediaController --> Administrator : 206 Partial Content (sync within 400 ms)
 deactivate ReplayEngine
 
 @enduml

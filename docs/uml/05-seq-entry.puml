@@ -13,13 +13,14 @@ participant PlateVoter
 participant PlateNormalizer
 participant FlaggedPlateRepository
 participant SlotService
+participant ExplanationService
 participant AlertService
 participant ParkingSessionRepository
 participant "EventPublisher\n<<port>>" as EventPublisher
 
-Guard -> GateController : POST /api/gates/{gateId}/entry (image)
+Guard -> GateController : POST /api/gates/{gateId}/entry (image / simulatedPlate)
 activate GateController
-GateController -> EntryService : enter(gateId, frame)
+GateController -> EntryService : enter(gateId, frame: CapturedFrame)
 activate EntryService
 
 EntryService -> PlateRecognizer : recognize(frame)
@@ -28,60 +29,72 @@ activate PlateRecognizer
 alt PlateRecognitionException (recognizer timeout / 503)
   PlateRecognizer -->> EntryService : throws PlateRecognitionException
   deactivate PlateRecognizer
-  EntryService --> GateController : RecognizerUnavailable (prompt manual entry / QR)
-  GateController --> Guard : 503 / Show manual plate & QR ticket form
+  EntryService -->> GateController : throws PlateRecognitionException
+  GateController --> Guard : 503 ProblemDetail (prompt manual plate / QR ticket)
 else Reads returned
-  PlateRecognizer --> EntryService : List<PlateVoter.Read>
+  PlateRecognizer --> EntryService : List<RecognizedRead>
   deactivate PlateRecognizer
 
-  EntryService -> PlateVoter : elect(reads)
+  loop for each RecognizedRead
+    EntryService -> PlateNormalizer : normalize(PlateNumber.of(rawText), lot.plateFormat())
+  end
+  EntryService -> PlateVoter : elect(voterReads)
   activate PlateVoter
   PlateVoter --> EntryService : Optional<Vote(plate, averageConfidence)>
   deactivate PlateVoter
 
   opt Vote present
     EntryService -> PlateNormalizer : normalize(vote.plate(), lot.plateFormat())
-    PlateNormalizer --> EntryService : normalisedPlate, patternValid
+    PlateNormalizer --> EntryService : PlateNormalizer.Result(plate, valid, corrected)
   end
 
-  alt Vote empty OR averageConfidence < 0.80 OR !patternValid (Low Confidence)
-    EntryService -> AlertService : raiseIfAbsent(lotId, MISREAD_PLATE, MEDIUM, details, null)
+  alt Vote empty OR averageConfidence < 0.80 OR !valid (Low Confidence)
+    EntryService -> ExplanationService : recordDecision(lotId, null, "ENTRY_MANUAL_REQUIRED", ...)
+    EntryService -> AlertService : raiseIfAbsent(lotId, MISREAD_PLATE, MEDIUM, details, null, eventId)
     activate AlertService
-    AlertService -> EventPublisher : publish(AlertRaised)
+    AlertService -> EventPublisher : publishAlert(AlertTopicUpdate) -> /topic/alerts
     deactivate AlertService
-    EntryService --> GateController : ManualReviewRequired(rawReads, alertId)
-    GateController --> Guard : Show MISREAD_PLATE alert & manual form
+    EntryService --> GateController : EntryCameraOutcome("MANUAL_REQUIRED", rawReads, alertId, eventId)
+    GateController --> Guard : 200 OK (MANUAL_REQUIRED + MISREAD_PLATE alert)
 
-    Guard -> GateController : POST /api/gates/{gateId}/entry/manual (plate or QR)
-    GateController -> EntryService : enter(gateId, manualPlate)
+    Guard -> GateController : POST /api/gates/{gateId}/entry/manual (plate or issueTicket=true)
+    GateController -> EntryService : enter(gateId, PlateNumber) / issueQrTicket(gateId)
   end
 
-  EntryService -> ParkingSessionRepository : existsActiveByLotAndPlate(lotId, plate)
-  alt Active session already exists for plate (409)
-    EntryService --> GateController : throw DuplicateResourceException
+  EntryService -> ParkingSessionRepository : existsByLotIdAndPlateAndStatusIn(lotId, plate, OPEN_STATUSES)
+  alt Active/Awaiting-Payment session already exists for plate (409)
+    EntryService -->> GateController : throws DuplicateResourceException
     GateController --> Guard : 409 Conflict (ProblemDetail)
-  else No duplicate active session
+  else No duplicate open session
     EntryService -> FlaggedPlateRepository : findByPlateAndActiveTrue(plate)
     opt Plate is flagged
-      EntryService -> AlertService : raiseIfAbsent(lotId, FLAGGED_PLATE, HIGH, reason, null)
-      AlertService -> EventPublisher : publish(AlertRaised)
+      EntryService -> AlertService : raiseIfAbsent(lotId, FLAGGED_PLATE, HIGH, reason, sessionId, eventId)
+      AlertService -> EventPublisher : publishAlert(AlertTopicUpdate) -> /topic/alerts
     end
 
-    EntryService -> SlotService : allocateNearestSlot(lotId, plate)
+    EntryService -> SlotService : allocateNearestSlot(lotId, plate, now)
     activate SlotService
-    SlotService --> EntryService : assignedSlot (booked slot or lowest distance_rank)
-    deactivate SlotService
+    alt Lot has no eligible FREE or booked slot
+      SlotService -->> EntryService : throws LotFullException
+      EntryService -> AlertService : raiseIfAbsent(lotId, LOT_FULL, HIGH, msg, null, null)
+      EntryService -->> GateController : rethrows LotFullException (409)
+    else Slot allocated (booked or lowest distance_rank)
+      SlotService --> EntryService : AllocatedSlot(slot, bookingId, fromBooking)
+      deactivate SlotService
 
-    EntryService -> ParkingSessionRepository : save(ParkingSession [ACTIVE])
-    EntryService -> EventPublisher : publish(VehicleEntered)
-    note right of EventPublisher
-      Published after TX commit to
-      /topic/lots/{lotId}/slots and
-      /topic/gates/{gateId}/display
-    end note
+      EntryService -> ParkingSessionRepository : save(ParkingSessionEntity [ACTIVE])
+      EntryService -> ExplanationService : recordDecision(lotId, sessionId, "ENTRY_ACCEPTED", ...)
+      EntryService -> EventPublisher : publish(VehicleEntered)
+      EntryService -> SlotService : publishLotSlotUpdate(...) -> /topic/lots/{lotId}/slots
+      EntryService -> EventPublisher : publishGateDisplay(...) -> /topic/gates/{gateId}/display
+      note right of EventPublisher
+        Broadcast after DB commit via
+        StompEventPublisher
+      end note
 
-    EntryService --> GateController : EntryResponse(sessionId, plate, assignedSlot, ticketCode)
-    GateController --> Guard : 201 Created + open barrier + update entrance display
+      EntryService --> GateController : EntryCameraOutcome("ACCEPTED", ..., session)
+      GateController --> Guard : 200/201 + QR ticket + open barrier
+    end
   end
 end
 

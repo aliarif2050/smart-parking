@@ -61,10 +61,11 @@ rectangle "Smart City Online Parking System" {
     usecase "Export sessions CSV" as UC_CSV
     usecase "View & acknowledge\nalerts" as UC_Alerts
     usecase "Check overstay &\nraise alerts" as UC_SchedAlerts
+    usecase "Inspect decision\nexplanation (\"Why?\")" as UC_Explain
   }
 
   package "Supporting Admin & Vision Operations" {
-    usecase "Manage lots, tariffs,\nusers & flagged plates" as UC_AdminCRUD
+    usecase "Manage lots, slots,\ntariffs, users & flagged plates" as UC_AdminCRUD
     usecase "Prepare vision job\n& slot polygons" as UC_VisionJob
     usecase "Import vision results" as UC_ImportVision
     usecase "Replay footage" as UC_Replay
@@ -90,6 +91,7 @@ guard --> UC_WrongSlot
 guard --> UC_Display
 guard --> UC_Pay
 guard --> UC_Alerts
+guard --> UC_Explain
 
 admin --> UC_Auth
 admin --> UC_TrackSlot
@@ -97,6 +99,7 @@ admin --> UC_Display
 admin --> UC_Analytics
 admin --> UC_CSV
 admin --> UC_Alerts
+admin --> UC_Explain
 admin --> UC_AdminCRUD
 admin --> UC_VisionJob
 admin --> UC_ImportVision

@@ -5,21 +5,23 @@ skinparam shadowing false
 
 title ParkingSession State Machine (SessionStatus)
 
-[*] --> ACTIVE : Vehicle enters\n[EntryService.enter]\nallocate assignedSlot
+[*] --> ACTIVE : Vehicle enters\n[EntryService.enter -> ParkingSession.open]\nallocate assignedSlot
 
 state ACTIVE {
   [*] --> Unparked : entryAt set,\nassignedSlot reserved
-  Unparked --> Parked : OccupancyDebouncer confirms\n3x occupied at assignedSlot\n[parkedAt set]
-  Unparked --> Parked : Wrong-slot resolved\n(single car / VehicleMatcher /\nGuard relocate) [actualSlot updated]
+  Unparked --> Parked : OccupancyDebouncer confirms\n3x occupied at assignedSlot\n[ParkingSession.markParked -> parkedAt set]
+  Unparked --> Parked : Wrong-slot resolved\n(RelocationResolver / VehicleMatcher /\nSlotController.relocateSession) [actualSlot updated]
 }
 
-ACTIVE --> AWAITING_PAYMENT : Vehicle arrives at exit\n[ExitService.exit]\nfee calculated via TariffPolicy
+ACTIVE --> AWAITING_PAYMENT : Vehicle arrives at exit\n[ExitService -> ParkingSession.beginExit]\nfee > Rs 0 via TariffPolicy
 
-ACTIVE --> CANCELLED : Session aborted /\nvoided by Guard or Admin
+ACTIVE --> CLOSED : Vehicle arrives at exit\nand fee == Rs 0 (within 10-min grace)\n[ExitService -> beginExit then transitionTo(CLOSED)]
+
+ACTIVE --> CANCELLED : Session aborted /\nvoided [transitionTo(CANCELLED)]
 
 AWAITING_PAYMENT --> AWAITING_PAYMENT : PaymentGateway returns\nDECLINED or TIMEOUT\n[barrier stays closed; retry allowed]
 
-AWAITING_PAYMENT --> CLOSED : Fee == Rs 0 (within 10-min grace)\nOR PaymentGateway SUCCEEDED\n[Receipt issued; slot freed; barrier opens]
+AWAITING_PAYMENT --> CLOSED : PaymentGateway SUCCEEDED\n[BillingService.processPayment -> Receipt issued;\nslot released; barrier opens]
 
 CLOSED --> [*]
 CANCELLED --> [*]

@@ -95,7 +95,8 @@ package "domain.lot & slot" {
     - status: SlotStatus
     - version: long
     --
-    + canAllocate(): boolean
+    + label(): String
+    + displayLabel(): String
   }
 
   enum SlotStatus {
@@ -103,6 +104,24 @@ package "domain.lot & slot" {
     RESERVED
     OCCUPIED
     OUT_OF_SERVICE
+    --
+    + canAllocate(): boolean
+  }
+
+  class Tariff <<entity>> {
+    - id: Long
+    - type: TariffType
+    - ratePaisa: long
+    - peakRatePaisa: Long
+    - peakStart: LocalTime
+    - peakEnd: LocalTime
+    - graceMinutes: int
+  }
+
+  enum TariffType {
+    HOURLY
+    FLAT
+    PEAK
   }
 
   interface TariffPolicy <<sealed>> {
@@ -115,7 +134,10 @@ package "domain.booking & session" {
     - start: Instant
     - end: Instant
     --
+    + {static} bookable(start, end, clock): TimeWindow
+    + duration(): Duration
     + overlaps(other: TimeWindow): boolean
+    + contains(instant: Instant): boolean
   }
 
   class Booking <<entity>> {
@@ -132,22 +154,30 @@ package "domain.booking & session" {
     COMPLETED
     CANCELLED
     EXPIRED
+    --
+    + canMoveTo(next: BookingStatus): boolean
   }
 
   class ParkingSession <<entity>> {
     - id: Long
+    - lotId: long
     - plate: PlateNumber
     - ticketCode: String
+    - assignedSlotId: long
+    - actualSlotId: Long
+    - bookingId: Long
     - entryAt: Instant
     - parkedAt: Instant
     - exitAt: Instant
     - status: SessionStatus
     - fee: Money
     - source: String
-    - version: long
     --
+    + {static} open(...): ParkingSession
     + transitionTo(next: SessionStatus): void
-    + relocateTo(actual: Slot): void
+    + beginExit(exitAt: Instant, fee: Money): void
+    + markParked(slotId: long, parkedAt: Instant): void
+    + relocateTo(actualSlotId: long, parkedAt: Instant): void
     # checkRep(): void
   }
 
@@ -162,7 +192,7 @@ package "domain.booking & session" {
 
   class Payment <<entity>> {
     - id: Long
-    - amount: Money
+    - amountPaisa: long
     - method: String
     - status: String
     - gatewayRef: String
@@ -185,8 +215,6 @@ package "domain.alert & vision" {
     - message: String
     - createdAt: Instant
     - acknowledgedAt: Instant
-    --
-    + acknowledge(by: User, at: Instant): void
   }
 
   enum AlertType {
@@ -196,12 +224,23 @@ package "domain.alert & vision" {
     MISREAD_PLATE
     WRONG_SLOT
     UNKNOWN_VEHICLE
+    --
+    + defaultSeverity(): AlertSeverity
   }
 
   enum AlertSeverity {
     LOW
     MEDIUM
     HIGH
+  }
+
+  class DecisionEvent <<entity>> {
+    - id: Long
+    - eventType: String
+    - summary: String
+    - ruleApplied: String
+    - detailsJson: String
+    - occurredAt: Instant
   }
 
   class VisionJob <<entity>> {
@@ -224,7 +263,7 @@ package "domain.alert & vision" {
   class VisionClip <<entity>> {
     - id: Long
     - clipKey: String
-    - kind: String
+    - kind: ClipKind
     - scenarioStart: Instant
     - mediaPath: String
   }
@@ -240,7 +279,7 @@ package "domain.alert & vision" {
     - cropPath: String
     - gate: String
     - rawText: String
-    - normalised: PlateNumber
+    - normalised: String
     - confidence: double
     - source: String
     - outcome: String
@@ -252,18 +291,21 @@ package "domain.alert & vision" {
     - tMs: long
     - occupied: boolean
     - coverage: double
+    - fingerprint: byte[]
   }
 
   class VehicleFingerprint <<immutable>> {
     - v: RealVector
     --
     + similarity(other: VehicleFingerprint): double
+    + dimension(): int
+    + toArray(): double[]
     - checkRep(): void
   }
 
   class ReplayRun <<entity>> {
     - id: Long
-    - state: String
+    - state: ReplayState
     - startedAt: Instant
     - finishedAt: Instant
   }
@@ -272,7 +314,9 @@ package "domain.alert & vision" {
 ' Lot - Section - Slot Composition
 ParkingLot "1" *-- "1..*" Section : contains >
 Section "1" *-- "1..*" Slot : contains >
-ParkingLot "1" *-- "1..*" TariffPolicy : prices with >
+ParkingLot "1" *-- "1..*" Tariff : configured with >
+Tariff ..> TariffPolicy : maps to >
+Tariff "1" --> "1" TariffType
 ParkingLot "1" --> "1" PlateFormat
 Slot "1" --> "1" SlotStatus
 
@@ -297,11 +341,13 @@ ParkingSession "1" *-- "0..*" Payment : settles >
 Payment "1" *-- "0..1" Receipt : generates >
 ParkingSession "0..1" o-- "0..1" VehicleFingerprint : gateAppearance >
 
-' Alerts
+' Alerts & Decision Events
 ParkingLot "1" --> "0..*" Alert : emits >
 Alert "0..*" --> "0..1" ParkingSession : relates to >
 Alert "1" --> "1" AlertType
 Alert "1" --> "1" AlertSeverity
+ParkingLot "1" --> "0..*" DecisionEvent : logs >
+DecisionEvent "0..*" --> "0..1" ParkingSession : explains >
 
 ' Vision & Replay
 ParkingLot "1" --> "0..*" VisionJob : owns >

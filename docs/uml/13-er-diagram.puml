@@ -7,7 +7,7 @@ skinparam linetype ortho
 hide circle
 hide empty methods
 
-title Smart City Online Parking — Entity-Relationship Diagram (V1__schema.sql)
+title Smart City Online Parking — Entity-Relationship Diagram (V1__schema.sql .. V3__decision_events.sql)
 
 entity "app_user" as app_user {
   * id : BIGINT <<PK>>
@@ -215,6 +215,18 @@ entity "alert" as alert {
   acknowledged_by : BIGINT <<FK>>
 }
 
+entity "decision_event" as decision_event {
+  * id : BIGINT <<PK>>
+  --
+  * lot_id : BIGINT <<FK>>
+  session_id : BIGINT <<FK>>
+  event_type : VARCHAR(48)
+  summary : VARCHAR(500)
+  rule_applied : VARCHAR(160)
+  details_json : TEXT
+  occurred_at : TIMESTAMPTZ
+}
+
 app_user ||--o{ vehicle
 app_user ||--o{ booking
 app_user ||--o{ vision_job : created_by
@@ -225,6 +237,7 @@ parking_lot ||--|{ tariff
 parking_lot ||--o{ parking_session
 parking_lot ||--o{ vision_job
 parking_lot ||--o{ alert
+parking_lot ||--o{ decision_event
 
 section ||--|{ slot
 
@@ -248,6 +261,7 @@ vision_clip |o--o{ vehicle_fingerprint
 parking_session ||--o{ payment
 parking_session |o--o{ vehicle_fingerprint
 parking_session |o--o{ alert
+parking_session |o--o{ decision_event
 
 payment ||--o| receipt
 

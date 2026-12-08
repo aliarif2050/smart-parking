@@ -5,13 +5,13 @@ skinparam dpi 300
 skinparam shadowing false
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
-skinparam nodesep 20
+skinparam nodesep 18
 skinparam ranksep 60
 hide empty members
 
 title Smart City Online Parking — Application Layer (Controllers, Services, Ports, Repositories)
 
-package "web (REST & Thymeleaf Controllers)" as pkg_web {
+package "web (REST, Media, SPA & Thymeleaf Controllers)" as pkg_web {
   class AuthController {
     + register(RegisterRequest): UserResponse
     + login(LoginRequest): UserResponse
@@ -21,75 +21,87 @@ package "web (REST & Thymeleaf Controllers)" as pkg_web {
   }
 
   class GateController {
-    + entryImage(gateId, image): EntryResponse
-    + entryManual(gateId, ManualEntryRequest): EntryResponse
-    + exitImage(gateId, image): ExitResponse
-    + exitManual(gateId, ManualExitRequest): ExitResponse
+    + entryCamera(gateId, image): EntryCameraOutcome
+    + entryManual(gateId, ManualEntryRequest): EntryManualResponse
+    + exitCamera(gateId, image): ExitCameraOutcome
+    + exitManual(gateId, ManualExitRequest): ExitManualResponse
+    + ticketQr(ticketCode): byte[]
   }
 
   class SlotController {
-    + recordObservation(slotId, ObservationRequest): void
-    + relocateSession(sessionId, RelocateRequest): void
-  }
-
-  class BookingController {
-    + createBooking(BookingRequest): BookingResponse
-    + myBookings(): List<BookingResponse>
-    + cancelBooking(id): void
-  }
-
-  class PaymentController {
-    + mySessions(): List<SessionResponse>
-    + pay(sessionId, PaymentRequest): PaymentResponse
-    + getReceipt(receiptNo): ReceiptResponse
-  }
-
-  class AnalyticsController {
-    + heatmap(lotId): HeatmapDto
-    + utilisation(lotId): List<SectionUtilDto>
-    + dwell(lotId): DwellDto
-    + revenue(lotId): RevenueDto
-    + repeat(lotId): RepeatDto
-    + forecast(lotId): ForecastDto
-    + exportSessionsCsv(lotId): Resource
-  }
-
-  class AlertController {
-    + listAlerts(lotId): List<AlertDto>
-    + acknowledge(id): AlertDto
-  }
-
-  class VisionController {
-    + createJob(CreateJobRequest): VisionJobDto
-    + getJob(id): VisionJobDto
-    + addClip(id, clip, metadata): VisionClipDto
-    + saveClipSlots(id, clipKey, polygons): void
-    + downloadPackage(id): Resource
-    + uploadResults(id, resultsZip): ImportReportDto
-    + startReplay(ReplayRequest): ReplayRunDto
-    + controlReplay(id, action): ReplayRunDto
-    + getExplanation(eventId): ExplanationDto
-    + streamMedia(jobId, path): Resource
+    + recordObservation(slotId, ObservationRequest): ObservationOutcome
+    + relocateSession(sessionId, RelocateRequest): RelocateOutcome
   }
 
   class LotController {
-    + listLots(): List<LotSummaryDto>
-    + availability(id): AvailabilityDto
-    + lotSlots(id): List<SlotDto>
+    + listLots(): List<LotSummaryView>
+    + availability(id, startAt, endAt): LotAvailabilityView
+    + lotSlots(id): LotSlotsView
   }
 
-  class AdminController {
-    + manageLots()
-    + manageSlots()
-    + manageTariffs()
-    + manageUsers()
-    + manageFlaggedPlates()
-    + demoReset()
+  class BookingController {
+    + createBooking(CreateBookingRequest): BookingView
+    + myBookings(): List<BookingView>
+    + cancelBooking(id): void
   }
 
-  class HealthController
+  class BillingController {
+    + mySessions(): List<DriverSessionView>
+    + pay(sessionId, PaymentRequest): PaymentView
+    + getReceipt(no): ReceiptView
+  }
+
+  class AnalyticsController {
+    + heatmap(lotId, from, to): HeatmapView
+    + utilisation(lotId): UtilisationView
+    + dwell(lotId, from, to): DwellView
+    + revenue(lotId, days): RevenueView
+    + repeat(lotId): RepeatView
+    + forecast(lotId, horizonHours): ForecastView
+  }
+
+  class ReportController {
+    + exportSessionsCsv(lotId, from, to): ResponseEntity<byte[]>
+  }
+
+  class AlertController {
+    + listAlerts(lotId, acknowledged, type): List<AlertView>
+    + acknowledge(id): AlertView
+  }
+
+  class ExplanationController {
+    + getExplanation(id): ExplanationView
+  }
+
+  class AdminCrudController {
+    + listLots() / createLot() / updateLot()
+    + sections, slots, tariffs, users, flaggedPlates CRUD
+  }
+
+  class DemoResetController {
+    + reset(): Map<String, Object>
+  }
+
+  class VisionController {
+    + createJob() / listJobs() / getJob()
+    + addClip() / saveClipSlots()
+    + exportPackage() / importResults()
+  }
+
+  class ReplayController {
+    + start() / getRun()
+    + pause() / resume() / restart() / stop()
+  }
+
+  class MediaController {
+    + serveMedia(jobKey, headers, request): ResponseEntity<Object>
+  }
+
   class ClassicJavaUiController
+  class SpaForwardController
+  class HealthController
   class GlobalExceptionHandler
+  class WebSocketConfig
 }
 
 package "applicationServices (Services & Replay)" as pkg_app {
@@ -97,110 +109,129 @@ package "applicationServices (Services & Replay)" as pkg_app {
     + registerDriver(fullName, email, password): UserSummary
   }
 
+  class LotQueryService {
+    + listLots(): List<LotSummaryView>
+    + getAvailability(lotId, start, end): LotAvailabilityView
+    + getLotSlots(lotId): LotSlotsView
+    + resolveLotByGateId(gateId): ParkingLotEntity
+  }
+
   class EntryService {
-    + enter(gateId, frame: CapturedFrame): EntryOutcome
-    + enter(gateId, plate: PlateNumber): EntryOutcome
-    + issueQrTicket(gateId): EntryOutcome
+    + enter(gateId, frame: CapturedFrame): EntryCameraOutcome
+    + enter(gateId, plate: PlateNumber): EntryManualOutcome
+    + issueQrTicket(gateId): EntryManualOutcome
   }
 
   class ExitService {
-    + exit(gateId, frame: CapturedFrame): ExitOutcome
-    + exit(gateId, plateOrTicket: String): ExitOutcome
-    + resolveAmbiguous(sessionId, guardId): ExitOutcome
+    + exitByCamera(gateId, frame: CapturedFrame): ExitCameraOutcome
+    + exitManual(gateId, sessionId, ticketCode, plate): ExitManualOutcome
   }
 
   class SlotService {
-    + allocateNearestSlot(lotId, forPlate): Slot
-    + recordObservation(slotId, occupied, coverage, fp): void
-    + relocateSession(sessionId, actualSlotId): void
+    + allocateNearestSlot(lotId, plate, arrivalTime): AllocatedSlot
+    + recordObservation(slotId, occupied, coverage, observedAt, emb, src): ObservationOutcome
+    + relocateSession(sessionId, actualSlotId, reason): RelocateOutcome
+    + releaseSlotForExit(lotId, slotId, sessionId): SlotEntity
   }
 
   class BookingService {
-    + createBooking(userId, slotId, plate, window): Booking
-    + getMyBookings(userId): List<Booking>
+    + createBooking(userId, slotId, plate, start, end): BookingView
+    + getMyBookings(userId): List<BookingView>
     + cancelBooking(userId, bookingId): void
     + expireNoShows(): int
   }
 
   class BillingService {
-    + calculateFee(session, exitAt): Money
-    + processPayment(sessionId, method, idempotencyKey): PaymentResult
-    + getReceipt(receiptNo): Receipt
+    + processPayment(sessionId, caller, method, outcome, key): PaymentView
+    + getMySessions(driverUserId): List<DriverSessionView>
+    + getReceipt(receiptNo, caller): ReceiptView
   }
 
   class AnalyticsService {
-    + buildHeatmap(lotId): HeatmapData
-    + forecastOccupancy(lotId): ForecastResult
+    + buildHeatmap(...) / buildUtilisation(...)
+    + buildDwell(...) / buildRevenue(...)
+    + buildRepeatVisitors(...) / buildForecast(...)
   }
 
   class AlertService {
-    + raiseIfAbsent(lotId, type, severity, msg, sessionId): Alert
-    + acknowledge(alertId, userId): Alert
+    + raiseIfAbsent(...): AlertView
+    + listAlerts(...): List<AlertView>
+    + acknowledge(alertId, userId): AlertView
+    + checkOverstays(): int
+  }
+
+  class ExplanationService {
+    + recordDecision(...): DecisionEventEntity
+    + getExplanation(eventId): ExplanationView
   }
 
   class ReportService {
-    + exportSessionsCsv(lotId): byte[]
+    + exportSessionsCsv(lotId, from, to): byte[]
   }
 
   class VisionJobService {
-    + createJob(lotId, userId): VisionJob
-    + addClip(jobId, clipMeta, file): VisionClip
-    + saveClipSlots(jobId, clipKey, polygons): void
-    + exportPackage(jobId): Path
+    + createJob(...) / listJobs() / getJob(...)
+    + addClip(...) / saveClipSlots(...) / exportPackage(...)
   }
 
   class VisionImportService {
-    + importResults(jobId, zipStream): ImportReport
+    + importResults(jobId, zipStream, sizeBytes): ImportResult
   }
 
   class ReplayEngine {
-    + start(jobId): ReplayRun
-    + pause(runId): void
-    + resume(runId): void
-    + restart(runId): void
-    + stop(runId): void
+    + start(jobId, speed): ReplayRunView
+    + getRun(runId): ReplayRunView
+    + pause() / resume() / restart() / stop()
   }
 
   class ScenarioClock {
-    + advanceTo(t: Instant): void
+    + advanceTo(target: Instant): void
+    + resetTo(target: Instant): void
     + instant(): Instant
   }
+
+  class ReplayContext
 }
 
 package "applicationPorts (Output Ports)" as pkg_port {
   interface PlateRecognizer <<port>> {
-    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
-  }
-
-  interface OccupancySource <<port>> {
-    + poll(lotId): List<SlotObservation>
+    + recognize(frame: CapturedFrame): List<RecognizedRead>
   }
 
   interface PaymentGateway <<port>> {
-    + charge(sessionId, amount: Money, method, key): GatewayResponse
+    + charge(sessionId, amount: Money, method, outcome, key): GatewayResponse
   }
 
   interface EventPublisher <<port>> {
     + publish(event: ParkingEvent): void
+    + publishSlotUpdate(SlotTopicUpdate): void
+    + publishGateDisplay(GateDisplayUpdate): void
+    + publishAlert(AlertTopicUpdate): void
+    + publishReplayTick(ReplayTickUpdate): void
   }
 }
 
-package "infrastructureAdapters (Adapters & Helpers)" as pkg_infra {
+package "infrastructureAdapters (Adapters, Security & Vision)" as pkg_infra {
   class SimulatedPlateRecognizer
   class ReplayPlateRecognizer
   class HttpPlateRecognizer
   class SimulatedPaymentGateway
   class StompEventPublisher
+  class StompSubscriptionSecurityInterceptor
   class JobPackager
   class ResultsArchive
   class JsonLinesReader
   class MediaStore
   class QrTicketGenerator
+  class DemoDataSeeder
+  class PersistenceMapper
 }
 
-package "infrastructurePersistence (Spring Data Repositories)" as pkg_repo {
+package "infrastructurePersistence (20 Spring Data Repositories)" as pkg_repo {
   interface UserRepository <<JpaRepository>>
+  interface VehicleRepository <<JpaRepository>>
   interface ParkingLotRepository <<JpaRepository>>
+  interface SectionRepository <<JpaRepository>>
   interface SlotRepository <<JpaRepository>>
   interface TariffRepository <<JpaRepository>>
   interface BookingRepository <<JpaRepository>>
@@ -210,8 +241,10 @@ package "infrastructurePersistence (Spring Data Repositories)" as pkg_repo {
   interface PlateReadRepository <<JpaRepository>>
   interface FlaggedPlateRepository <<JpaRepository>>
   interface AlertRepository <<JpaRepository>>
+  interface DecisionEventRepository <<JpaRepository>>
   interface VisionJobRepository <<JpaRepository>>
   interface VisionClipRepository <<JpaRepository>>
+  interface ClipSlotRepository <<JpaRepository>>
   interface OccupancyReadRepository <<JpaRepository>>
   interface VehicleFingerprintRepository <<JpaRepository>>
   interface ReplayRunRepository <<JpaRepository>>
@@ -219,44 +252,67 @@ package "infrastructurePersistence (Spring Data Repositories)" as pkg_repo {
 
 ' Controller -> Service wiring
 AuthController --> AuthService
+LotController --> LotQueryService
 GateController --> EntryService
 GateController --> ExitService
+GateController --> QrTicketGenerator
 SlotController --> SlotService
 BookingController --> BookingService
-PaymentController --> BillingService
+BillingController --> BillingService
 AnalyticsController --> AnalyticsService
-AnalyticsController --> ReportService
+ReportController --> ReportService
 AlertController --> AlertService
+ExplanationController --> ExplanationService
 VisionController --> VisionJobService
 VisionController --> VisionImportService
-VisionController --> ReplayEngine
-LotController --> SlotService
-AdminController --> AlertService
-AdminController --> SlotService
+ReplayController --> ReplayEngine
+MediaController --> MediaStore
+DemoResetController --> DemoDataSeeder
+AdminCrudController --> ParkingLotRepository
+AdminCrudController --> SectionRepository
+AdminCrudController --> SlotRepository
+AdminCrudController --> TariffRepository
+AdminCrudController --> UserRepository
+AdminCrudController --> FlaggedPlateRepository
+WebSocketConfig --> StompSubscriptionSecurityInterceptor
 
 ' Service -> Port & Helper wiring
 EntryService --> PlateRecognizer
+EntryService --> LotQueryService
 EntryService --> SlotService
 EntryService --> AlertService
+EntryService --> ExplanationService
 EntryService --> EventPublisher
 EntryService --> QrTicketGenerator
 
 ExitService --> PlateRecognizer
-ExitService --> BillingService
+ExitService --> LotQueryService
+ExitService --> SlotService
+ExitService --> AlertService
+ExitService --> ExplanationService
 ExitService --> EventPublisher
 
 SlotService --> AlertService
+SlotService --> ExplanationService
 SlotService --> EventPublisher
 
+BookingService --> SlotService
 BookingService --> EventPublisher
+
+BillingService --> SlotService
+BillingService --> ExplanationService
 BillingService --> PaymentGateway
 BillingService --> EventPublisher
+
+AlertService --> EventPublisher
 
 VisionJobService --> JobPackager
 VisionJobService --> MediaStore
 VisionImportService --> ResultsArchive
 VisionImportService --> JsonLinesReader
+VisionImportService --> MediaStore
 ReplayEngine --> ScenarioClock
+ReplayEngine --> ReplayContext
 ReplayEngine --> EntryService
 ReplayEngine --> SlotService
 ReplayEngine --> ExitService
@@ -271,27 +327,58 @@ EventPublisher <|.. StompEventPublisher
 
 ' Service -> Repository dependencies
 AuthService --> UserRepository
+LotQueryService --> ParkingLotRepository
+LotQueryService --> SectionRepository
+LotQueryService --> SlotRepository
+LotQueryService --> TariffRepository
+LotQueryService --> ParkingSessionRepository
 EntryService --> ParkingSessionRepository
 EntryService --> FlaggedPlateRepository
 EntryService --> PlateReadRepository
-EntryService --> BookingRepository
+EntryService --> SlotRepository
 ExitService --> ParkingSessionRepository
+ExitService --> PlateReadRepository
+ExitService --> TariffRepository
+ExitService --> BookingRepository
+ExitService --> SlotRepository
 SlotService --> SlotRepository
 SlotService --> BookingRepository
+SlotService --> ParkingSessionRepository
 SlotService --> VehicleFingerprintRepository
 BookingService --> BookingRepository
 BookingService --> SlotRepository
+BookingService --> ParkingSessionRepository
+BillingService --> ParkingSessionRepository
 BillingService --> PaymentRepository
 BillingService --> ReceiptRepository
+BillingService --> BookingRepository
+BillingService --> VehicleRepository
+BillingService --> ParkingLotRepository
+BillingService --> SlotRepository
 BillingService --> TariffRepository
 AnalyticsService --> ParkingSessionRepository
+AnalyticsService --> ParkingLotRepository
+AnalyticsService --> SectionRepository
+AnalyticsService --> SlotRepository
 ReportService --> ParkingSessionRepository
+ReportService --> ParkingLotRepository
+ReportService --> SlotRepository
 AlertService --> AlertRepository
+AlertService --> ParkingLotRepository
+AlertService --> ParkingSessionRepository
+ExplanationService --> DecisionEventRepository
 VisionJobService --> VisionJobRepository
 VisionJobService --> VisionClipRepository
+VisionJobService --> ClipSlotRepository
 VisionImportService --> VisionJobRepository
+VisionImportService --> VisionClipRepository
+VisionImportService --> ClipSlotRepository
 VisionImportService --> PlateReadRepository
+VisionImportService --> VehicleFingerprintRepository
 VisionImportService --> OccupancyReadRepository
+ReplayEngine --> VisionJobRepository
+ReplayEngine --> VisionClipRepository
 ReplayEngine --> ReplayRunRepository
+ReplayEngine --> ParkingSessionRepository
 
 @enduml

@@ -17,39 +17,39 @@ participant "Scheduler\n(@Scheduled)" as Scheduler
 == Create Booking ==
 Driver -> BookingController : POST /api/bookings (slotId, plate, startAt, endAt)
 activate BookingController
-BookingController -> BookingService : createBooking(userId, slotId, plate, startAt, endAt)
+BookingController -> BookingService : createBooking(userId, slotId, rawPlate, startAt, endAt)
 activate BookingService
 
-BookingService -> TimeWindow : new TimeWindow(startAt, endAt)
+BookingService -> TimeWindow : TimeWindow.bookable(startAt, endAt, clock)
 note right of TimeWindow
   Validates start < end,
   duration <= 12 hours,
-  start <= now + 7 days
+  start >= now & <= now + 7 days
 end note
 
 group @Transactional
   BookingService -> SlotRepository : findByIdForUpdate(slotId)\n<<@Lock(PESSIMISTIC_WRITE)>>
   activate SlotRepository
-  SlotRepository --> BookingService : Slot (row locked in DB)
+  SlotRepository --> BookingService : SlotEntity (row locked in DB)
   deactivate SlotRepository
 
-  BookingService -> BookingRepository : findOverlappingConfirmed(slotId, startAt, endAt)
+  BookingService -> BookingRepository : existsOverlappingBooking(slotId, startAt, endAt)
   note right of BookingRepository
     Half-open interval [start, end):
     10:00-11:00 & 11:00-12:00
-    do NOT overlap
+    do NOT overlap (TC-14)
   end note
-  BookingRepository --> BookingService : List<Booking>
+  BookingRepository --> BookingService : overlaps: boolean
 
-  alt Overlap found OR slot is OUT_OF_SERVICE
-    BookingService -->> BookingController : throw SlotConflictException / DuplicateResourceException
+  alt overlaps == true OR slot.status == OUT_OF_SERVICE
+    BookingService -->> BookingController : throw SlotConflictException
     BookingController --> Driver : 409 Conflict (RFC 9457 ProblemDetail)
-  else No overlap
-    BookingService -> BookingRepository : save(Booking [CONFIRMED])
+  else No overlap and slot bookable
+    BookingService -> BookingRepository : save(BookingEntity [CONFIRMED])
     BookingRepository --> BookingService : savedBooking
     BookingService -> EventPublisher : publish(BookingConfirmed)
-    BookingService --> BookingController : BookingResponse
-    BookingController --> Driver : 201 Created (BookingResponse)
+    BookingService --> BookingController : BookingView
+    BookingController --> Driver : 201 Created (BookingView)
   end
 end
 
@@ -59,11 +59,11 @@ deactivate BookingController
 == Scheduled No-Show Expiration ==
 Scheduler -> BookingService : expireNoShows()
 activate BookingService
-BookingService -> BookingRepository : findConfirmedPastGrace(now - 20 min)
+BookingService -> BookingRepository : findExpiredConfirmedBookings(now - 20 min)
 BookingRepository --> BookingService : expiredBookings
 loop for each no-show booking
-  BookingService -> BookingRepository : updateStatus(booking, EXPIRED)
-  BookingService -> SlotRepository : releaseIfReservedForBooking(slotId)
+  BookingService -> BookingRepository : save(status = EXPIRED)
+  BookingService -> SlotRepository : releaseSlotIfReservedWithoutSession(slotId)
 end
 deactivate BookingService
 @enduml

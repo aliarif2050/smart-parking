@@ -13,8 +13,10 @@ title Smart City Online Parking — Strategy, Sealed & Exception Inheritance Hie
 package "domain.tariff (Sealed Strategy)" {
   interface TariffPolicy <<sealed>> {
     + feeFor(entry: Instant, exit: Instant): Money
+    + {static} ofHourly(rate: Money, grace: Duration): TariffPolicy
     + {static} startedHours(entry: Instant, exit: Instant): int
     + {static} withinGrace(entry: Instant, exit: Instant, grace: Duration): boolean
+    + {static} describe(policy: TariffPolicy): String
   }
 
   class HourlyTariff <<record>> {
@@ -47,33 +49,45 @@ package "domain.tariff (Sealed Strategy)" {
   TariffPolicy <|.. PeakTariff
 }
 
-package "application.port & infrastructure.inference (Strategy + Adapter)" {
+package "application.port & infrastructure (Strategy + Adapter)" {
   interface PlateRecognizer <<port>> {
-    + recognize(frame: CapturedFrame): List<PlateVoter.Read>\n  <<throws PlateRecognitionException>>
+    + recognize(frame: CapturedFrame): List<RecognizedRead>\n  <<throws PlateRecognitionException>>
   }
 
   class SimulatedPlateRecognizer {
-    - scenarioReads: Queue<PlateVoter.Read>
+    - simulateTimeout: boolean
     --
-    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
+    + setSimulateTimeout(simulateTimeout: boolean): void
+    + resetScript(): void
+    + recognize(frame: CapturedFrame): List<RecognizedRead>
   }
 
   class ReplayPlateRecognizer {
-    - replayReads: Map<String, List<PlateVoter.Read>>
+    - jobKey: String
+    - readsByClipKey: Map<String, List<PlateReadEntity>>
     --
-    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
+    + recognize(frame: CapturedFrame): List<RecognizedRead>
   }
 
   class HttpPlateRecognizer <<adapter>> {
-    - restClient: RestClient
-    - baseUrl: String
+    + {static} CONNECT_TIMEOUT: Duration
+    + {static} READ_TIMEOUT: Duration
     --
-    + recognize(frame: CapturedFrame): List<PlateVoter.Read>
+    + recognize(frame: CapturedFrame): List<RecognizedRead>
+  }
+
+  interface PaymentGateway <<port>> {
+    + charge(sessionId, amount: Money, method: PaymentMethod,\n  outcome: SimulatedOutcome, idempotencyKey): GatewayResponse
+  }
+
+  class SimulatedPaymentGateway <<adapter>> {
+    + charge(...): GatewayResponse
   }
 
   PlateRecognizer <|.. SimulatedPlateRecognizer
   PlateRecognizer <|.. ReplayPlateRecognizer
   PlateRecognizer <|.. HttpPlateRecognizer
+  PaymentGateway <|.. SimulatedPaymentGateway
 }
 
 package "domain.vision (Strategy + Sealed Decision)" {
@@ -107,9 +121,14 @@ package "domain.vision (Strategy + Sealed Decision)" {
 package "domain.slot (Strategy)" {
   interface SlotAllocator {
     + select(candidates: List<SlotCandidate>): Optional<SlotCandidate>
+    + {static} nearest(clock: Clock, bookingBuffer: Duration): SlotAllocator
   }
 
   class NearestSlotAllocator {
+    + {static} DEFAULT_BOOKING_BUFFER: Duration
+    - clock: Clock
+    - bookingBuffer: Duration
+    --
     + select(candidates: List<SlotCandidate>): Optional<SlotCandidate>
   }
 
@@ -134,18 +153,27 @@ package "domain.error (Checked vs Unchecked Exceptions)" {
   }
 
   class IllegalTransitionException {
+    - from: SessionStatus
+    - to: SessionStatus
+    --
     + IllegalTransitionException(from: SessionStatus, to: SessionStatus)
+    + IllegalTransitionException(message: String)
   }
 
   class LotFullException {
+    - lotId: Long
+    --
     + LotFullException(lotId: Long)
+    + LotFullException(message: String)
   }
 
   class SlotConflictException {
     + SlotConflictException(message: String)
+    + SlotConflictException(message: String, cause: Throwable)
   }
 
   class PlateRecognitionException <<checked>> {
+    + PlateRecognitionException(message: String)
     + PlateRecognitionException(message: String, cause: Throwable)
   }
 
@@ -170,10 +198,13 @@ package "application.replay (JDK Clock Inheritance)" {
     - now: AtomicReference<Instant>
     - zone: ZoneId
     --
-    + advanceTo(t: Instant): void
+    + {static} delegatingSystemUtcClock(): Clock
+    + {static} bindCurrentThread(clock: ScenarioClock): Scope
+    + advanceTo(target: Instant): void
+    + resetTo(target: Instant): void
     + instant(): Instant
     + getZone(): ZoneId
-    + withZone(z: ZoneId): Clock
+    + withZone(targetZone: ZoneId): Clock
   }
 
   Clock <|-- ScenarioClock
@@ -184,7 +215,8 @@ TariffPolicy -[hidden]down-> HourlyTariff
 HourlyTariff -[hidden]down-> VehicleMatcher
 Cosine -[hidden]down-> SlotAllocator
 PlateRecognizer -[hidden]down-> SimulatedPlateRecognizer
-SimulatedPlateRecognizer -[hidden]down-> ParkingException
+SimulatedPlateRecognizer -[hidden]down-> PaymentGateway
+PaymentGateway -[hidden]down-> ParkingException
 DuplicateResourceException -[hidden]down-> Clock
 
 @enduml

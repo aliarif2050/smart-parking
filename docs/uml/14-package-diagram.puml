@@ -13,13 +13,13 @@ package "pk.edu.nust.mcs.parking" {
 
   package "web" as p_web {
     package "web.dto" {
-      [AuthDtos & API DTOs]
+      [AuthDtos\nParkingDtos]
     }
-    [AuthController\nHealthController\nClassicJavaUiController] as web_core
-    [GateController\nSlotController\nLotController] as web_ops
-    [BookingController\nPaymentController\nAlertController] as web_driver
-    [AnalyticsController\nAdminController\nVisionController] as web_admin
-    [GlobalExceptionHandler] as web_err
+    [AuthController, HealthController\nClassicJavaUiController, SpaForwardController] as web_core
+    [GateController, SlotController\nLotController, MediaController] as web_ops
+    [BookingController, BillingController\nAlertController, ExplanationController] as web_driver
+    [AnalyticsController, ReportController\nAdminCrudController, DemoResetController\nVisionController, ReplayController] as web_admin
+    [GlobalExceptionHandler\nWebSocketConfig] as web_err
   }
 
   package "application" as p_app {
@@ -30,27 +30,27 @@ package "pk.edu.nust.mcs.parking" {
       [VisionJobService\nVisionImportService]
     }
     package "application.replay" {
-      [ReplayEngine\nScenarioClock]
+      [ReplayEngine\nReplayContext\nScenarioClock]
     }
     package "application.port" {
-      [PlateRecognizer\nOccupancySource\nPaymentGateway\nEventPublisher]
+      [PlateRecognizer, PaymentGateway\nEventPublisher, CapturedFrame\nRecognizedRead]
     }
-    [EntryService, ExitService\nSlotService, BookingService] as app_core
-    [BillingService, AnalyticsService\nAlertService, ReportService] as app_biz
+    [LotQueryService, EntryService\nExitService, SlotService, BookingService] as app_core
+    [BillingService, AnalyticsService\nAlertService, ExplanationService\nReportService] as app_biz
   }
 
   package "infrastructure" as p_infra {
     package "infrastructure.persistence" {
-      [UserEntity, UserRepository\nJPA Entities & Repositories]
+      [UserEntity, DecisionEventEntity\n20 Entities & Repositories\nPersistenceMapper]
     }
     package "infrastructure.security" {
-      [SecurityConfig, UserPrincipal\nJpaUserDetailsService]
+      [SecurityConfig, UserPrincipal\nJpaUserDetailsService\nStompSubscriptionSecurityInterceptor]
     }
-    package "infrastructure.seed" {
-      [DemoAccountSeeder]
+    package "infrastructure.messaging & seed" {
+      [StompEventPublisher\nDemoAccountSeeder, DemoDataSeeder]
     }
     package "infrastructure.inference" {
-      [Simulated / Replay /\nHttpPlateRecognizer]
+      [SimulatedPlateRecognizer\nReplayPlateRecognizer\nHttpPlateRecognizer]
     }
     package "infrastructure.vision" {
       [ResultsArchive, JobPackager\nJsonLinesReader, MediaStore]
@@ -62,19 +62,19 @@ package "pk.edu.nust.mcs.parking" {
 
   package "domain (Pure Java — No Spring / No JPA)" as p_domain {
     [domain.user (Role)] as d_user
-    [domain.error (ParkingException,\nPlateRecognitionException)] as d_err
-    [domain.plate (PlateNumber,\nPlateFormat, PlateNormalizer,\nPlateMatcher)] as d_plate
+    [domain.error (ParkingException,\nIllegalTransitionException, LotFullException,\nSlotConflictException, PlateRecognitionException)] as d_err
+    [domain.plate (PlateNumber, PlateFormat,\nPlateNormalizer, PlateMatcher,\nValidPlate, ValidPlateValidator)] as d_plate
     [domain.money (Money)] as d_money
-    [domain.tariff (TariffPolicy,\nHourlyTariff, FlatTariff, PeakTariff)] as d_tariff
-    [domain.slot (SlotStatus,\nSlotCandidate, SlotAllocator)] as d_slot
+    [domain.tariff (TariffPolicy, TariffType,\nHourlyTariff, FlatTariff, PeakTariff)] as d_tariff
+    [domain.slot (SlotStatus, SlotCandidate,\nSlotAllocator, NearestSlotAllocator)] as d_slot
     [domain.session (SessionStatus,\nParkingSession)] as d_sess
     [domain.booking (TimeWindow,\nBookingStatus)] as d_book
     [domain.occupancy (OccupancyDebouncer,\nRelocationResolver)] as d_occ
     [domain.vision (VehicleFingerprint,\nVehicleMatcher, PlateVoter)] as d_vis
-    [domain.analytics (OccupancyForecaster,\nHeatmapBuilder)] as d_ana
+    [domain.analytics (OccupancyForecaster,\nHeatmapBuilder, CsvFormulaSanitizer)] as d_ana
     [domain.alert (AlertType,\nAlertSeverity)] as d_alert
     [domain.event (ParkingEvent,\nEventLog<E>)] as d_evt
-    [domain.util (Page helpers)] as d_util
+    [domain.util (PageResult,\nTruthCsvReader)] as d_util
   }
 
   package "tools" as p_tools {
@@ -89,14 +89,14 @@ p_app ..> p_domain : orchestrates rules & ADTs
 p_infra ..> p_app : implements ports
 p_infra ..> p_domain : maps & persists entities
 
-' Clean 2D layout arrangement inside domain & infrastructure
+' Clean 2D layout arrangement
 web_core -[hidden]right-> web_ops
 web_driver -[hidden]right-> web_admin
 web_core -[hidden]down-> web_driver
 
 [AuthService] -[hidden]down-> [VisionJobService\nVisionImportService]
 app_core -[hidden]down-> app_biz
-[VisionJobService\nVisionImportService] -[hidden]right-> [ReplayEngine\nScenarioClock]
+[VisionJobService\nVisionImportService] -[hidden]right-> [ReplayEngine\nReplayContext\nScenarioClock]
 
 d_user -[hidden]right-> d_err
 d_err -[hidden]right-> d_plate

@@ -3,75 +3,90 @@ skinparam dpi 300
 skinparam shadowing false
 autonumber
 
-title F2: Wrong-Slot Detection & Correction Sequence (Debouncer + Re-ID + Guard Fallback)
+title F2: Wrong-Slot Detection & Correction Sequence (Debouncer + RelocationResolver + Re-ID + Guard)
 
-participant "OccupancySource\n(Camera / Replay)" as Source
+participant "Camera / ReplayEngine" as Source
 participant SlotController
 participant SlotService
 participant OccupancyDebouncer
 participant ParkingSessionRepository
+participant RelocationResolver
 participant "VehicleMatcher\n(Cosine)" as VehicleMatcher
 participant SlotRepository
+participant ExplanationService
 participant AlertService
 participant "EventPublisher\n<<port>>" as EventPublisher
 actor Guard
 
-Source -> SlotController : POST /api/slots/{observedSlotId}/observations\n(occupied=true, coverage, embedding)
+Source -> SlotController : POST /api/slots/{observedSlotId}/observations\n(occupied=true, coverage, embedding, source)
 activate SlotController
-SlotController -> SlotService : recordObservation(observedSlotId, occupied, coverage, fp)
+SlotController -> SlotService : recordObservation(observedSlotId, true, coverage, observedAt, embedding, source)
 activate SlotService
 
-SlotService -> OccupancyDebouncer : observe(observedSlotId, occupied)
+SlotService -> SlotRepository : findByIdForUpdate(observedSlotId)
+SlotService -> OccupancyDebouncer : observe(observedSlotId, true)
 activate OccupancyDebouncer
 
 alt Fewer than 3 identical consecutive observations
   OccupancyDebouncer --> SlotService : Optional.empty() (debounced)
-  SlotService --> SlotController : 202 Accepted (no state change)
+  SlotService --> SlotController : ObservationOutcome(stateChanged=false, resolution="NONE")
+  SlotController --> Source : 200 OK (no state change)
 else 3 consecutive identical observations confirm OCCUPIED
-  OccupancyDebouncer --> SlotService : StateConfirmed(OCCUPIED)
+  OccupancyDebouncer --> SlotService : Optional.of(true)
   deactivate OccupancyDebouncer
 
-  SlotService -> ParkingSessionRepository : findUnparkedAssignedToSlot(observedSlotId)
-  alt Car parked in its assigned slot
+  SlotService -> ParkingSessionRepository : findByLotIdAndStatusAndParkedAtIsNullOrderByEntryAtAscIdAsc(lotId, ACTIVE)
+  ParkingSessionRepository --> SlotService : waitingEntities
+  SlotService -> RelocationResolver : resolve(observedSlotId, observedFp, waiting)
+  activate RelocationResolver
+
+  alt Resolution is ConfirmedAssigned(sessionId)
+    RelocationResolver --> SlotService : ConfirmedAssigned(sessionId)
     SlotService -> ParkingSessionRepository : markParked(session, observedSlotId)
-    SlotService -> SlotRepository : updateStatus(observedSlotId, OCCUPIED)
-    SlotService -> EventPublisher : publish(SlotChanged)
-  else Slot is NOT the session's assigned slot (wrong-slot event)
-    SlotService -> ParkingSessionRepository : findUnparkedActiveInLot(lotId)
-    ParkingSessionRepository --> SlotService : waitingSessions
+    SlotService -> SlotRepository : save(slot [OCCUPIED])
+    SlotService -> ExplanationService : recordDecision(lotId, sessionId, "SLOT_CONFIRMED", ...)
+    SlotService -> EventPublisher : publish(SlotChanged) & publishLotSlotUpdate
+  else Resolution is UnknownVehicle(actualSlotId) [waiting.isEmpty()]
+    RelocationResolver --> SlotService : UnknownVehicle(observedSlotId)
+    SlotService -> SlotRepository : save(slot [OCCUPIED])
+    SlotService -> ExplanationService : recordDecision(lotId, null, "UNKNOWN_VEHICLE", ...)
+    SlotService -> AlertService : raiseIfAbsent(lotId, UNKNOWN_VEHICLE, MEDIUM, msg, null, eventId)
+    AlertService -> EventPublisher : publishAlert -> /topic/alerts
+  else Resolution is AutoRemappedSingle(sessionId, prevSlotId, actualSlotId) [1 waiting car]
+    RelocationResolver --> SlotService : AutoRemappedSingle(...)
+    SlotService -> SlotRepository : free previousSlot (FREE) & occupy observedSlot (OCCUPIED)
+    SlotService -> ParkingSessionRepository : relocateTo(observedSlotId)
+    SlotService -> ExplanationService : recordDecision(lotId, sessionId, "WRONG_SLOT_REMAPPED", ...)
+    SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, LOW, summary, sessionId, eventId)
+    SlotService -> EventPublisher : publish(WrongSlotRemapped) & publishLotSlotUpdate
+  else Multiple waiting cars -> VehicleMatcher.Cosine(0.70, 0.10)
+    RelocationResolver -> VehicleMatcher : decide(observedFp, fpMap)
+    activate VehicleMatcher
+    VehicleMatcher --> RelocationResolver : Decision (Match or AskGuard)
+    deactivate VehicleMatcher
 
-    alt waitingSessions.size() == 0
-      SlotService -> AlertService : raiseIfAbsent(lotId, UNKNOWN_VEHICLE, MEDIUM, msg, null)
-      AlertService -> EventPublisher : publish(AlertRaised)
-    else waitingSessions.size() == 1 (Single waiting car)
-      SlotService -> SlotRepository : updateStatus(assignedSlotId, FREE)
-      SlotService -> SlotRepository : updateStatus(observedSlotId, OCCUPIED)
-      SlotService -> ParkingSessionRepository : relocateActualSlot(session, observedSlotId)
-      SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, LOW, "Auto-remapped", session.id)
-      SlotService -> EventPublisher : publish(WrongSlotRemapped)
-    else waitingSessions.size() > 1 (Multiple waiting cars -> Re-ID)
-      SlotService -> VehicleMatcher : decide(seenFingerprint, waitingFingerprints)
-      activate VehicleMatcher
-      VehicleMatcher --> SlotService : decision: VehicleMatcher.Decision
-      deactivate VehicleMatcher
+    alt Resolution is AutoRemappedByReId(sessionId, prevSlotId, actualSlotId, score)
+      RelocationResolver --> SlotService : AutoRemappedByReId(...)
+      SlotService -> SlotRepository : free previousSlot (FREE) & occupy observedSlot (OCCUPIED)
+      SlotService -> ParkingSessionRepository : relocateTo(observedSlotId)
+      SlotService -> ExplanationService : recordDecision(lotId, sessionId, "WRONG_SLOT_REMAPPED", ..., reidScores)
+      SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, LOW, summary, sessionId, eventId)
+      SlotService -> EventPublisher : publish(WrongSlotRemapped) & publishLotSlotUpdate
+    else Resolution is AskGuard(actualSlotId, candidateSessionIds, reason)
+      RelocationResolver --> SlotService : AskGuard(...)
+      deactivate RelocationResolver
+      SlotService -> SlotRepository : save(slot [OCCUPIED])
+      SlotService -> ExplanationService : recordDecision(lotId, null, "WRONG_SLOT_GUARD_REQUIRED", ..., reidScores)
+      SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, MEDIUM, reason, null, eventId)
+      AlertService -> EventPublisher : publishAlert -> /topic/alerts
+      EventPublisher --> Guard : Push WRONG_SLOT alert + candidate scores via /topic/alerts
 
-      alt Decision is Match(sessionId, score) [score >= minScore & margin >= minMargin]
-        SlotService -> SlotRepository : updateStatus(matched.assignedSlotId, FREE)
-        SlotService -> SlotRepository : updateStatus(observedSlotId, OCCUPIED)
-        SlotService -> ParkingSessionRepository : relocateActualSlot(matched, observedSlotId)
-        SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, LOW, "Re-ID matched", sessionId)
-        SlotService -> EventPublisher : publish(WrongSlotRemapped)
-      else Decision is AskGuard(reason) [below threshold or look-alike cars]
-        SlotService -> AlertService : raiseIfAbsent(lotId, WRONG_SLOT, MEDIUM, reason, null)
-        AlertService -> EventPublisher : publish(AlertRaised)
-        EventPublisher --> Guard : Push alert + candidate photos via /topic/alerts
-
-        Guard -> SlotController : POST /api/sessions/{sessionId}/relocate (actualSlotId=observedSlotId)
-        SlotController -> SlotService : relocateSession(sessionId, observedSlotId)
-        SlotService -> SlotRepository : free old slot & occupy observedSlotId
-        SlotService -> ParkingSessionRepository : relocateActualSlot(session, observedSlotId)
-        SlotService -> EventPublisher : publish(SlotChanged)
-      end
+      Guard -> SlotController : POST /api/sessions/{sessionId}/relocate (actualSlotId=observedSlotId, reason)
+      SlotController -> SlotService : relocateSession(sessionId, observedSlotId, reason)
+      SlotService -> SlotRepository : free previous slot & occupy observedSlotId
+      SlotService -> ParkingSessionRepository : relocateTo(observedSlotId)
+      SlotService -> ExplanationService : recordDecision(lotId, sessionId, "WRONG_SLOT_GUARD_RELOCATED", ...)
+      SlotService -> EventPublisher : publish(WrongSlotRemapped) & publishLotSlotUpdate
     end
   end
 end
